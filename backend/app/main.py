@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from app.routers.auth import router as auth_router, authorize_student_request
 from fastapi.middleware.cors import CORSMiddleware
-from app.database.session import init_db
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+from app.database.session import init_db, get_db
 from app.routers import (
     students_router,
     skills_router,
@@ -78,5 +81,9 @@ def home():
     summary="Health Check Endpoint",
     description="Returns service health status for load balancers and container probes.",
 )
-def health():
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database is unavailable.") from None
     return {"status": "healthy", "database": "connected"}

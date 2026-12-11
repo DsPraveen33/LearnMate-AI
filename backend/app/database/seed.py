@@ -4,11 +4,11 @@ from sqlalchemy import select
 from app.models.db_models import Student, Skill, Course, LearningRoadmap, StudentProgress
 
 
-def seed_database(db: Session) -> None:
-    """Seeds the SQLite database with initial records if empty."""
+def seed_database(db: Session, include_demo: bool = True) -> None:
+    """Seed shared catalog records; sample students are only for local development."""
     # 1. Seed Student if not exists
-    student = db.scalars(select(Student)).first()
-    if not student:
+    student = db.scalars(select(Student)).first() if include_demo else None
+    if include_demo and not student:
         student = Student(
             name="Alex Morgan",
             email="alex.morgan@stanford.edu",
@@ -144,6 +144,9 @@ def seed_database(db: Session) -> None:
         ]
         db.add_all(initial_courses)
         db.commit()
+
+    if not include_demo:
+        return
 
     # 4. Seed Roadmap if not exists
     if db.scalars(select(LearningRoadmap)).first() is None and student:
