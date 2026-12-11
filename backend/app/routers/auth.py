@@ -4,7 +4,8 @@ import secrets
 import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, func
+from app.database.records import first_record
+from app.database.cloudant import CloudantConflict
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.database.session import get_db
@@ -67,20 +68,20 @@ def register(data: Registration, db: Session = Depends(get_db)):
     email = str(data.email).strip().lower()
     if not data.name.strip():
         raise HTTPException(422, "Please enter your name.")
-    if db.scalar(select(Student).where(func.lower(Student.email) == email)):
+    if first_record(db, Student, {"email": email}, case_insensitive=("email",)):
         raise HTTPException(409, "An account already exists for this email.")
     student = Student(name=data.name.strip(), email=email, title="Student", track="", career_goal="", current_streak=0, total_hours=0, level=1, xp_points=0)
     try:
         db.add(student); db.flush()
         db.add(StudentAccount(student_id=student.id, password_hash=password_hash(data.password)))
         return new_session(db, student)
-    except IntegrityError:
+    except (IntegrityError, CloudantConflict):
         db.rollback()
         raise HTTPException(409, "An account already exists for this email.") from None
 
 @router.post("/login", response_model=AuthResponse)
 def login(data: Credentials, db: Session = Depends(get_db)):
-    student = db.scalar(select(Student).where(func.lower(Student.email) == str(data.email).strip().lower()))
+    student = first_record(db, Student, {"email": str(data.email).strip().lower()}, case_insensitive=("email",))
     account = db.get(StudentAccount, student.id) if student else None
     if not account or not verify_password(data.password, account.password_hash):
         raise HTTPException(401, "Incorrect email or password.")

@@ -1,4 +1,10 @@
+import os
 import sys
+
+# Never connect the test application to a live Cloudant or PostgreSQL database.
+os.environ['APP_ENV'] = 'development'
+os.environ['DATABASE_PROVIDER'] = 'sql'
+os.environ['DATABASE_URL'] = 'sqlite:///:memory:'
 from pathlib import Path
 
 # Ensure 'backend' directory is in python search path

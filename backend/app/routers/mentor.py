@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
-from sqlalchemy import select, delete
+from app.database.records import first_record, list_records
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -59,12 +59,7 @@ def chat(
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    saved = db.scalar(
-        select(LearningRoadmap)
-        .where(LearningRoadmap.student_id == student.id)
-        .order_by(LearningRoadmap.id.desc())
-        .limit(1)
-    )
+    saved = first_record(db, LearningRoadmap, {"student_id": student.id}, sort="id", descending=True)
     roadmap = None
     if saved is not None:
         try:
@@ -105,9 +100,11 @@ def chat(
 
 @router.get("/history")
 def history(student_id: int, db: Session = Depends(get_db)):
-    rows = db.scalars(select(MentorMessage).where(MentorMessage.student_id == student_id).order_by(MentorMessage.id)).all()
+    rows = list_records(db, MentorMessage, {"student_id": student_id}, sort="id")
     return [{"id": row.id, "sender": row.role, "text": row.content, "timestamp": row.created_at.isoformat()} for row in rows]
 
 @router.delete("/history", status_code=204)
 def clear_history(student_id: int, db: Session = Depends(get_db)):
-    db.execute(delete(MentorMessage).where(MentorMessage.student_id == student_id)); db.commit()
+    for row in list_records(db, MentorMessage, {"student_id": student_id}):
+        db.delete(row)
+    db.commit()

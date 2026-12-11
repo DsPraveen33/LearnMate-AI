@@ -91,7 +91,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
         <div>
           <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200/60 inline-flex items-center gap-1.5 mb-2">
             <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            Curated Knowledge Catalog (FastAPI & SQLite)
+            Curated Knowledge Catalog (IBM Cloudant)
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Course Explorer
@@ -215,7 +215,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           title="Add New Course to Catalog"
-          subtitle="Directly creates a course record in the SQLite database"
+          subtitle="Creates a course record in the configured database"
         >
           <form onSubmit={handleCreateCourseSubmit} className="space-y-4">
             {formError && (

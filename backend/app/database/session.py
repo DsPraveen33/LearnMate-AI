@@ -4,10 +4,12 @@ from collections.abc import Generator, Mapping
 from pathlib import Path
 
 from dotenv import dotenv_values
+from app.database.cloudant import CloudantSession, CloudantStore
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.pool import StaticPool
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _DEFAULT_DB_PATH = _BACKEND_DIR / "learnmate.db"
@@ -47,12 +49,19 @@ def resolve_database_url(config: Mapping[str, str | None]) -> URL:
 
 
 _config = {**dotenv_values(_BACKEND_DIR / ".env", interpolate=False), **os.environ}
-DATABASE_URL = resolve_database_url(_config)
+DATABASE_PROVIDER = (_config.get("DATABASE_PROVIDER") or "sql").strip().lower()
+if DATABASE_PROVIDER not in {"sql", "cloudant"}:
+    raise RuntimeError("DATABASE_PROVIDER must be sql or cloudant.")
+DATABASE_URL = None if DATABASE_PROVIDER == "cloudant" else resolve_database_url(_config)
+cloudant_store = None
+if DATABASE_PROVIDER == "cloudant":
+    cloudant_store = CloudantStore(_config.get("CLOUDANT_URL") or "", _config.get("CLOUDANT_API_KEY") or "", _config.get("CLOUDANT_DATABASE") or "learnmate")
 
 
 def build_database_engine(url: URL):
     if url.drivername == "sqlite":
-        return create_engine(url, connect_args={"check_same_thread": False}, hide_parameters=True)
+        options = {"poolclass": StaticPool} if url.database in (None, ":memory:") else {}
+        return create_engine(url, connect_args={"check_same_thread": False}, hide_parameters=True, **options)
     try:
         tls_context = ssl.create_default_context(cafile=url.query["sslrootcert"])
     except (OSError, ssl.SSLError):
@@ -69,8 +78,12 @@ def build_database_engine(url: URL):
     )
 
 
-engine = build_database_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+engine = build_database_engine(DATABASE_URL) if DATABASE_URL is not None else None
+if cloudant_store is not None:
+    def SessionLocal():
+        return CloudantSession(cloudant_store)
+else:
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
@@ -86,8 +99,11 @@ def init_db(seed: bool = True) -> None:
     """Initialize the configured database; never add demo users to cloud databases."""
     from app.models import db_models  # noqa: F401
 
-    Base.metadata.create_all(bind=engine)
+    if cloudant_store is not None:
+        cloudant_store.health()
+    else:
+        Base.metadata.create_all(bind=engine)
     if seed:
         from app.database.seed import seed_database
         with SessionLocal() as db:
-            seed_database(db, include_demo=engine.dialect.name == "sqlite")
+            seed_database(db, include_demo=engine is not None and engine.dialect.name == "sqlite")

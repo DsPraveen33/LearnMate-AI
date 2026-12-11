@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.database.records import list_records
 from app.models.schemas import AssessmentResultCreate, AssessmentResultResponse
 from app.services import crud
 
@@ -45,11 +46,9 @@ def list_assessments(
             db, student_id=student_id, skip=skip, limit=limit
         )
     # Generic query
-    from sqlalchemy import select
     from app.models.db_models import AssessmentResult
 
-    stmt = select(AssessmentResult).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    return list_records(db, AssessmentResult, skip=skip, limit=limit)
 
 
 @router.get(

@@ -1,7 +1,7 @@
 from typing import Optional, List
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from app.database.records import list_records, first_record
 from app.models.db_models import (
     Student,
     Skill,
@@ -38,13 +38,11 @@ def get_student(db: Session, student_id: int) -> Optional[Student]:
 
 
 def get_student_by_email(db: Session, email: str) -> Optional[Student]:
-    stmt = select(Student).where(Student.email == email)
-    return db.scalars(stmt).first()
+    return first_record(db, Student, {'email': email}, case_insensitive=('email',))
 
 
 def get_students(db: Session, skip: int = 0, limit: int = 100) -> List[Student]:
-    stmt = select(Student).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    return list_records(db, Student, skip=skip, limit=limit)
 
 
 def create_student(db: Session, student_in: StudentCreate) -> Student:
@@ -86,16 +84,11 @@ def get_skill(db: Session, skill_id: int) -> Optional[Skill]:
 
 
 def get_skill_by_name(db: Session, name: str) -> Optional[Skill]:
-    stmt = select(Skill).where(Skill.name == name)
-    return db.scalars(stmt).first()
+    return first_record(db, Skill, {'name': name})
 
 
 def get_skills(db: Session, category: Optional[str] = None, skip: int = 0, limit: int = 100) -> List[Skill]:
-    stmt = select(Skill)
-    if category:
-        stmt = stmt.where(Skill.category == category)
-    stmt = stmt.offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    return list_records(db, Skill, {'category': category} if category else {}, skip=skip, limit=limit)
 
 
 def create_skill(db: Session, skill_in: SkillCreate) -> Skill:
@@ -136,8 +129,7 @@ def get_course(db: Session, course_id: int) -> Optional[Course]:
 
 
 def get_course_by_code(db: Session, code: str) -> Optional[Course]:
-    stmt = select(Course).where(Course.code == code)
-    return db.scalars(stmt).first()
+    return first_record(db, Course, {'code': code})
 
 
 def get_courses(
@@ -147,13 +139,10 @@ def get_courses(
     skip: int = 0,
     limit: int = 100,
 ) -> List[Course]:
-    stmt = select(Course)
-    if category:
-        stmt = stmt.where(Course.category == category)
-    if level:
-        stmt = stmt.where(Course.level == level)
-    stmt = stmt.order_by(Course.id).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    filters = {}
+    if category: filters['category'] = category
+    if level: filters['level'] = level
+    return list_records(db, Course, filters, sort='id', skip=skip, limit=limit)
 
 
 def create_course(db: Session, course_in: CourseCreate) -> Course:
@@ -196,13 +185,7 @@ def get_roadmap(db: Session, roadmap_id: int) -> Optional[LearningRoadmap]:
 def get_roadmaps_by_student(
     db: Session, student_id: int, skip: int = 0, limit: int = 100
 ) -> List[LearningRoadmap]:
-    stmt = (
-        select(LearningRoadmap)
-        .where(LearningRoadmap.student_id == student_id)
-        .offset(skip)
-        .limit(limit)
-    )
-    return list(db.scalars(stmt).all())
+    return list_records(db, LearningRoadmap, {'student_id': student_id}, skip=skip, limit=limit)
 
 
 def create_roadmap(db: Session, roadmap_in: LearningRoadmapCreate) -> LearningRoadmap:
@@ -248,14 +231,7 @@ def get_assessment(db: Session, assessment_id: int) -> Optional[AssessmentResult
 def get_assessments_by_student(
     db: Session, student_id: int, skip: int = 0, limit: int = 100
 ) -> List[AssessmentResult]:
-    stmt = (
-        select(AssessmentResult)
-        .where(AssessmentResult.student_id == student_id)
-        .order_by(AssessmentResult.taken_at.desc())
-        .offset(skip)
-        .limit(limit)
-    )
-    return list(db.scalars(stmt).all())
+    return list_records(db, AssessmentResult, {'student_id': student_id}, sort='taken_at', descending=True, skip=skip, limit=limit)
 
 
 def create_assessment(
@@ -283,20 +259,13 @@ def get_progress_by_student(
     skip: int = 0,
     limit: int = 100,
 ) -> List[StudentProgress]:
-    stmt = select(StudentProgress).where(StudentProgress.student_id == student_id)
-    if course_id:
-        stmt = stmt.where(StudentProgress.course_id == course_id)
-    stmt = stmt.order_by(StudentProgress.id).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    filters = {'student_id': student_id}
+    if course_id: filters['course_id'] = course_id
+    return list_records(db, StudentProgress, filters, sort='id', skip=skip, limit=limit)
 
 
 def get_course_enrollment(db: Session, student_id: int, course_id: int) -> Optional[StudentProgress]:
-    stmt = select(StudentProgress).where(
-        StudentProgress.student_id == student_id,
-        StudentProgress.course_id == course_id,
-        StudentProgress.task_id == 'enrollment',
-    ).order_by(StudentProgress.id)
-    return db.scalars(stmt).first()
+    return first_record(db, StudentProgress, {'student_id': student_id, 'course_id': course_id, 'task_id': 'enrollment'}, sort='id')
 
 
 def create_progress(

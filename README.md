@@ -12,7 +12,7 @@ An IBM SkillsBuild / AICTE internship project that combines personalized learnin
 
 ## Main application
 
-The current app is the **React + TypeScript frontend** in `frontend/` and the **FastAPI backend** in `backend/`, backed by **IBM Cloud Databases for PostgreSQL in production**. SQLite is reserved for local development and tests. The older Flask demo is documented in [Legacy Flask demo](docs/LEGACY_FLASK.md).
+The current app is the **React + TypeScript frontend** in `frontend/` and the **FastAPI backend** in `backend/`, backed by **IBM Cloudant Lite in production**. SQLite is reserved for local development and tests. The older Flask demo is documented in [Legacy Flask demo](docs/LEGACY_FLASK.md).
 
 ## Run locally on Windows
 
@@ -42,18 +42,21 @@ Set `VITE_API_URL=http://localhost:8000` in `frontend/.env`. Open the URL report
 
 ## IBM Cloud database (production)
 
-1. Use an existing IBM Cloud Databases for PostgreSQL deployment. Retrieve its database connection URI and deployment CA certificate from the IBM Cloud console. [IBM Cloud connection guide](https://cloud.ibm.com/docs/databases-for-postgresql?topic=databases-for-postgresql-connecting-psql).
-2. Keep credentials and certificates private. In `backend/.env` (local testing against the cloud DB) or the hosting provider's environment settings, configure:
+LearnMate uses IBM Cloudant IAM authentication to store user profiles, hashed credentials, course enrollments, progress, assessments, roadmaps and mentor conversations as private JSON documents. The application service credential needs the **Writer** role on the provisioned Cloudant instance; no account-wide access is required. Create the `learnmate` non-partitioned database first in the Cloudant dashboard. [IBM Cloudant connection guide](https://cloud.ibm.com/docs/Cloudant?topic=Cloudant-connecting).
+
+Configure the API backend's private environment, never the public React frontend:
 
 ```dotenv
 APP_ENV=production
-DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:PORT/DATABASE?sslmode=verify-full
-DATABASE_SSL_ROOT_CERT=/absolute/path/to/ibm-cloud-ca.pem
+DATABASE_PROVIDER=cloudant
+CLOUDANT_URL=https://YOUR-INSTANCE.cloudantnosqldb.appdomain.cloud
+CLOUDANT_API_KEY=YOUR_SCOPED_SERVICE_KEY
+CLOUDANT_DATABASE=learnmate
 ```
 
-Use the actual values from your IBM Cloud instance, not the placeholders. Percent-encode reserved characters in the URI password if needed. On Render, upload the IBM CA certificate as a secret file and point `DATABASE_SSL_ROOT_CERT` to its deployed path. The service credential must have permission to create and read/write the application's tables. `render.yaml` requires the cloud database settings in production; no silent SQLite fallback is allowed. Startup creates missing tables and seeds the course/skill catalog only. The `/health` endpoint checks the actual database connection.
+Use the actual service credential from IBM Cloud, not the placeholders. Set the same secret environment variables on Render for production. The startup checks the cloud database and seeds the shared catalog, not demo student accounts. `/health` checks the actual database connection. SQLite remains available for local development and automated tests; the separately provisioned Cloudant service is the selected production database. The Lite plan is intended for small development workloads and has rate and storage limits.
 
-The existing SQLite file is not transferred automatically. If it contains real student accounts or activity, plan and verify a separate data migration before switching live users.
+Existing local SQLite data is not automatically moved to Cloudant; preserve the old database and plan any necessary data migration separately.
 
 ## Verification
 

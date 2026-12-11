@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.database.records import list_records
 from app.models.schemas import (
     LearningRoadmapCreate,
     LearningRoadmapUpdate,
@@ -105,11 +106,9 @@ def list_roadmaps(
         return crud.get_roadmaps_by_student(
             db, student_id=student_id, skip=skip, limit=limit
         )
-    from sqlalchemy import select
     from app.models.db_models import LearningRoadmap
 
-    stmt = select(LearningRoadmap).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    return list_records(db, LearningRoadmap, skip=skip, limit=limit)
 
 
 @router.get(

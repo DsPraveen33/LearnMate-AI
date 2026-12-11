@@ -1,7 +1,7 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func
+from app.database.records import first_record
 from app.models.db_models import Student
 
 from app.database.session import get_db
@@ -69,7 +69,7 @@ def update_student(
 ):
     if student_in.email:
         student_in.email = str(student_in.email).lower()
-        existing = db.scalar(select(Student).where(func.lower(Student.email) == student_in.email))
+        existing = first_record(db, Student, {"email": student_in.email}, case_insensitive=("email",))
         if existing and existing.id != student_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

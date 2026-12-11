@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from app.database.cloudant import CloudantError, CloudantSession
 from app.routers.auth import router as auth_router, authorize_student_request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -33,6 +35,11 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+@app.exception_handler(CloudantError)
+async def cloudant_error_handler(request: Request, exc: CloudantError):
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
+
 
 # CORS configuration for Vite frontend (local dev & Vercel deployment)
 app.add_middleware(
@@ -83,7 +90,10 @@ def home():
 )
 def health(db: Session = Depends(get_db)):
     try:
-        db.execute(text("SELECT 1"))
-    except SQLAlchemyError:
+        if isinstance(db, CloudantSession):
+            db.ping()
+        else:
+            db.execute(text("SELECT 1"))
+    except (SQLAlchemyError, CloudantError):
         raise HTTPException(status_code=503, detail="Database is unavailable.") from None
     return {"status": "healthy", "database": "connected"}

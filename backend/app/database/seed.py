@@ -1,13 +1,13 @@
 import json
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from app.database.records import first_record
 from app.models.db_models import Student, Skill, Course, LearningRoadmap, StudentProgress
 
 
 def seed_database(db: Session, include_demo: bool = True) -> None:
     """Seed shared catalog records; sample students are only for local development."""
     # 1. Seed Student if not exists
-    student = db.scalars(select(Student)).first() if include_demo else None
+    student = first_record(db, Student) if include_demo else None
     if include_demo and not student:
         student = Student(
             name="Alex Morgan",
@@ -27,7 +27,7 @@ def seed_database(db: Session, include_demo: bool = True) -> None:
         db.refresh(student)
 
     # 2. Seed Skills if not exists
-    if db.scalars(select(Skill)).first() is None:
+    if first_record(db, Skill) is None:
         initial_skills = [
             Skill(
                 name="Multi-Agent Orchestration (LangGraph / Autogen)",
@@ -59,7 +59,7 @@ def seed_database(db: Session, include_demo: bool = True) -> None:
         db.commit()
 
     # 3. Seed Courses if not exists
-    if db.scalars(select(Course)).first() is None:
+    if first_record(db, Course) is None:
         initial_courses = [
             Course(
                 code="AI-301",
@@ -149,7 +149,7 @@ def seed_database(db: Session, include_demo: bool = True) -> None:
         return
 
     # 4. Seed Roadmap if not exists
-    if db.scalars(select(LearningRoadmap)).first() is None and student:
+    if first_record(db, LearningRoadmap) is None and student:
         roadmap_stages = [
             {
                 "id": "stage-1",
@@ -226,7 +226,7 @@ def seed_database(db: Session, include_demo: bool = True) -> None:
         db.commit()
 
     # 5. Seed Tasks / Progress if not exists
-    if db.scalars(select(StudentProgress)).first() is None and student:
+    if first_record(db, StudentProgress) is None and student:
         tasks = [
             StudentProgress(
                 student_id=student.id,

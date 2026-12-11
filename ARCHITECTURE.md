@@ -32,8 +32,8 @@ flowchart TD
     end
 
     subgraph Data["Persistence Tier"]
-        SQLA["SQLAlchemy 2.0 ORM"]
-        DB[(SQLite Engine\nlearnmate.db)]
+        SQLA["Database access layer"]
+        DB[(IBM Cloudant\nlearnmate database)]
         DEP_INJ --> SQLA
         SQLA --> DB
     end
@@ -87,7 +87,7 @@ FastAPI initializes using the asynchronous `lifespan` protocol:
 ```python
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initializes tables in SQLite and runs seed_database if empty
+    # Checks the configured cloud database and seeds the shared catalog
     init_db()
     yield
 ```
@@ -111,17 +111,12 @@ All inputs and outputs are governed by strict Pydantic v2 models:
 
 ---
 
-## 4. Persistence Layer (SQLite & SQLAlchemy 2.0)
+## 4. Persistence Layer (IBM Cloudant)
 
 ### 4.1 Storage Strategy
-Data is persisted in a local relational SQLite database (`learnmate.db`). To support concurrent request threads in FastAPI, the connection is configured with `check_same_thread=False`:
-```python
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./learnmate.db")
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
-```
+The production database is IBM Cloudant Lite in the Dallas region, accessed using an instance-scoped IBM IAM Writer credential over HTTPS. Each record is represented as a JSON document with a stable identifier, record kind, payload and Cloudant revision. The shared access layer reuses the application's models, while Cloudant revisions protect updates and unique reservation documents enforce account and enrollment uniqueness. The backend filters personal records by authenticated student ID. SQLite remains isolated to local development and automated testing.
 
-### 4.2 Relational Entity Relationship Diagram
+### 4.2 Logical Data Model (shared by Cloudant and local SQL)
 
 ```mermaid
 erDiagram
@@ -230,7 +225,7 @@ sequenceDiagram
     participant Granite as IBM watsonx.ai (us-south)
 
     Student->>API: POST /api/roadmaps/generate {student_id, learning_goal, skills}
-    API->>API: Fetch Student profile + 5 recent assessments from SQLite
+    API->>API: Fetch Student profile + 5 recent assessments from Cloudant
     API->>WX: generate_json(system_prompt, user_context_json)
     
     rect rgb(240, 248, 255)
@@ -262,7 +257,7 @@ sequenceDiagram
     
     Note over Student: Student reviews generated draft in modal
     Student->>API: POST /api/roadmaps {save_payload} (Explicit Save)
-    API->>API: Commit LearningRoadmap to SQLite
+    API->>API: Commit LearningRoadmap to Cloudant
     API-->>Student: 201 Created SavedRoadmap
 ```
 
@@ -274,7 +269,7 @@ sequenceDiagram
 ### 5.2 Deterministic Output Schema (`response_format: {"type": "json_object"}`)
 Generative LLMs can suffer from hallucination or structural deviations. LearnMate AI mitigates this through two defensive layers:
 1. **Inference Grammar Constraint:** By submitting `"response_format": {"type": "json_object"}` and `temperature: 0`, the Granite engine forces the decoder to output valid JSON.
-2. **Pydantic Validation Guard:** The received string is passed to `GraniteRoadmap.model_validate_json(content)`. If Granite outputs missing attributes or invalid module types, a `502 Bad Gateway ("Granite returned an invalid roadmap draft.")` error is raised, preventing malformed data from ever touching SQLite.
+2. **Pydantic Validation Guard:** The received string is passed to `GraniteRoadmap.model_validate_json(content)`. If Granite outputs missing attributes or invalid module types, a `502 Bad Gateway ("Granite returned an invalid roadmap draft.")` error is raised, preventing malformed data from ever touching the database.
 
 ### 5.3 Anti-Prompt Injection Boundaries
 In `mentor_router`, untrusted user inputs are isolated:

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
+from app.database.records import list_records
 from app.models.schemas import (
     StudentProgressCreate,
     StudentProgressUpdate,
@@ -72,11 +73,9 @@ def list_progress(
             skip=skip,
             limit=limit,
         )
-    from sqlalchemy import select
     from app.models.db_models import StudentProgress
 
-    stmt = select(StudentProgress).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+    return list_records(db, StudentProgress, skip=skip, limit=limit)
 
 
 @router.get(
