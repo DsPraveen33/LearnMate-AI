@@ -1,18 +1,40 @@
-# LearnMate AI — Personalized Course Pathways
+# LearnMate AI — Agentic Personalized Learning Platform
 
-An IBM SkillsBuild / AICTE internship project that combines personalized learning roadmaps, the IBM watsonx.ai mentor, skills assessments and a personal learning workspace.
+**IBM SkillsBuild × AICTE Internship Project**
 
-## Features
+LearnMate AI is an intelligent learning companion that creates personalized, goal-driven course pathways, provides interactive tutoring with IBM Granite, and keeps each learner's progress in their own secure workspace. Built with React, FastAPI, IBM watsonx.ai and IBM Cloudant, it adapts the learning experience to the student's current skills, goals and activity.
 
-- Registration and sign-in with isolated student data
-- AI-generated career roadmaps and contextual mentor chat using IBM Granite
-- Searchable course catalog with enrollment, withdrawal and re-enrollment that retains progress
-- Enrollment filters for active, completed and available courses
-- Skill assessments, task tracking and a personal progress dashboard
+## What LearnMate AI can do
 
-## Main application
+| Capability | Experience |
+|---|---|
+| **Personalized AI roadmaps** | Generate a structured, milestone-based curriculum from a learner's goal and current skills, then save it to their workspace. |
+| **AI study mentor** | Ask IBM Granite questions and retrieve saved conversation history after signing in again. |
+| **Course Explorer** | Search and filter the catalog, enroll in courses, withdraw, re-enroll and preserve previous progress. |
+| **Skill assessments** | Diagnose knowledge gaps and track demonstrated competencies. |
+| **Progress dashboard** | View completed courses, learning tasks, milestones and weekly activity. |
+| **Personal student accounts** | Register, sign in and access learning data isolated to the authenticated student. |
+| **Cloud persistence** | Keep learning roadmaps, student profiles, enrollments, assessments, progress and mentor history in IBM Cloudant. |
 
-The current app is the **React + TypeScript frontend** in `frontend/` and the **FastAPI backend** in `backend/`, backed by **IBM Cloudant Lite in production**. SQLite is reserved for local development and tests. The older Flask demo is documented in [Legacy Flask demo](docs/LEGACY_FLASK.md).
+## Architecture
+
+```mermaid
+flowchart LR
+    A[React + TypeScript UI] --> B[FastAPI REST API]
+    B --> C[IBM Cloudant Lite]
+    B --> D[IBM watsonx.ai / Granite]
+    D --> B
+    C --> B
+```
+
+| Layer | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, FastAPI, Pydantic |
+| AI | IBM watsonx.ai, IBM Granite |
+| Production database | IBM Cloudant Lite, IAM authentication |
+| Local development/testing | SQLite / SQLAlchemy; isolated automated tests |
+| Deployment configuration | Render backend and Vercel frontend |
 
 ## Run locally on Windows
 
@@ -58,7 +80,19 @@ Use the actual service credential from IBM Cloud, not the placeholders. Set the 
 
 Existing local SQLite data is not automatically moved to Cloudant; preserve the old database and plan any necessary data migration separately.
 
-## Verification
+## Verification and live testing
+
+The latest IBM Cloudant integration was verified with a local browser-based workflow connected to the actual IBM Cloud database and IBM watsonx.ai service:
+
+- **59 backend tests passed**, including account isolation, enrollment, Cloudant document operations and mocked AI service behavior.
+- Frontend production build passed.
+- Live sign-up, sign-in, enrollment and course completion were verified.
+- Live Granite mentor responses and AI roadmap generation were verified.
+- Course progress, the saved roadmap and mentor history were restored after signing out and signing back in.
+- Temporary verification records were removed after testing.
+
+The source code and deployment configuration are provided here; the hosted deployment must be configured with the private service credentials before using the Cloudant-backed production version.
+
 
 ```powershell
 # From backend, with the virtual environment active
