@@ -53,7 +53,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onToggleEnroll,
   onCompleteCourse,
 }) => {
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState<Course['id'] | null>(null);
+  const selectedCourse = courses.find(course => course.id === selectedCourseId);
 
   const activeStage = pathway.stages.find(stage => stage.status === 'in_progress');
   const nextModule = activeStage?.modules.find(module => !module.completed && !module.locked);
@@ -185,7 +186,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <CourseCard
               key={course.id}
               course={course}
-              onSelectCourse={(c) => setSelectedCourse(c)}
+              onSelectCourse={(c) => setSelectedCourseId(c.id)}
               onToggleEnroll={onToggleEnroll}
             />
           ))}
@@ -196,7 +197,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {selectedCourse && (
         <Modal
           isOpen={!!selectedCourse}
-          onClose={() => setSelectedCourse(null)}
+          onClose={() => setSelectedCourseId(null)}
           title={selectedCourse.title}
           subtitle={`Taught by ${selectedCourse.instructor.name} (${selectedCourse.instructor.role})`}
           maxWidth="2xl"
@@ -240,9 +241,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-              {selectedCourse.isEnrolled && selectedCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(selectedCourse.id);setSelectedCourse(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
+              {selectedCourse.isEnrolled && selectedCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(selectedCourse.id);setSelectedCourseId(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
               <button
-                onClick={() => setSelectedCourse(null)}
+                onClick={() => setSelectedCourseId(null)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 Close
@@ -250,7 +251,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <button
                 onClick={() => {
                   onToggleEnroll(selectedCourse.id);
-                  setSelectedCourse(null);
+                  setSelectedCourseId(null);
                 }}
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs"
               >

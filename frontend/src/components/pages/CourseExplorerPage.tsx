@@ -22,7 +22,9 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
-  const [inspectCourse, setInspectCourse] = useState<Course | null>(null);
+  const [inspectCourseId, setInspectCourseId] = useState<Course['id'] | null>(null);
+  const inspectCourse = courses.find(course => course.id === inspectCourseId);
+  const [enrollmentFilter, setEnrollmentFilter] = useState('All');
 
   // New Course Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -34,13 +36,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
   const [newDuration, setNewDuration] = useState(6.0);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const categories = [
-    'All',
-    'Agentic AI',
-    'Machine Learning',
-    'System Design',
-    'Prompt Engineering',
-  ];
+  const categories = ['All', ...new Set(courses.map(course => course.category))];
 
   const filteredCourses = courses.filter((c) => {
     const matchesSearch =
@@ -54,7 +50,11 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
     const matchesDifficulty =
       selectedDifficulty === 'All' || c.level === selectedDifficulty;
 
-    return matchesSearch && matchesCategory && matchesDifficulty;
+    const matchesEnrollment = enrollmentFilter === 'All'
+      || (enrollmentFilter === 'Enrolled' && c.isEnrolled && c.progressPercentage !== 100)
+      || (enrollmentFilter === 'Completed' && c.isEnrolled && c.progressPercentage === 100)
+      || (enrollmentFilter === 'Not enrolled' && !c.isEnrolled);
+    return matchesSearch && matchesCategory && matchesDifficulty && matchesEnrollment;
   });
 
   const handleCreateCourseSubmit = async (e: React.FormEvent) => {
@@ -166,6 +166,16 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2" aria-label="Enrollment filters">
+        {(['All', 'Enrolled', 'Completed', 'Not enrolled']).map(filter => (
+          <button key={filter} type="button" aria-pressed={enrollmentFilter === filter}
+            onClick={() => setEnrollmentFilter(filter)}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border ${enrollmentFilter === filter ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+            {filter} {filter === 'All' ? courses.length : filter === 'Enrolled' ? courses.filter(c => c.isEnrolled && c.progressPercentage !== 100).length : filter === 'Completed' ? courses.filter(c => c.isEnrolled && c.progressPercentage === 100).length : courses.filter(c => !c.isEnrolled).length}
+          </button>
+        ))}
+      </div>
+
       {/* Course Cards Grid */}
       {filteredCourses.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center border border-slate-200/80">
@@ -179,6 +189,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
               setSearch('');
               setSelectedCategory('All');
               setSelectedDifficulty('All');
+              setEnrollmentFilter('All');
             }}
             className="mt-4 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-xl text-xs font-semibold hover:bg-indigo-100 cursor-pointer"
           >
@@ -191,7 +202,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
             <CourseCard
               key={course.id}
               course={course}
-              onSelectCourse={(c) => setInspectCourse(c)}
+              onSelectCourse={(c) => setInspectCourseId(c.id)}
               onToggleEnroll={onToggleEnroll}
             />
           ))}
@@ -325,7 +336,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
       {inspectCourse && (
         <Modal
           isOpen={!!inspectCourse}
-          onClose={() => setInspectCourse(null)}
+          onClose={() => setInspectCourseId(null)}
           title={inspectCourse.title}
           subtitle={`By ${inspectCourse.instructor.name} • ${inspectCourse.instructor.role}`}
           maxWidth="2xl"
@@ -345,8 +356,8 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
                 <span className="font-bold text-slate-800">{inspectCourse.durationHours} hrs</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[11px]">Enrolled Students</span>
-                <span className="font-bold text-indigo-600">{inspectCourse.enrolledStudents.toLocaleString()}</span>
+                <span className="text-slate-400 block text-[11px]">Your enrollment</span>
+                <span className="font-bold text-indigo-600">{inspectCourse.isEnrolled ? inspectCourse.progressPercentage === 100 ? 'Completed' : 'Enrolled' : 'Not enrolled'}</span>
               </div>
             </div>
 
@@ -375,7 +386,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
                 <button
                   onClick={async () => {
                     await onDeleteCourse(inspectCourse.id);
-                    setInspectCourse(null);
+                    setInspectCourseId(null);
                   }}
                   className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-1 cursor-pointer"
                 >
@@ -385,9 +396,9 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
               )}
 
               <div className="flex items-center gap-3 ml-auto">
-              {inspectCourse.isEnrolled && inspectCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(inspectCourse.id);setInspectCourse(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
+              {inspectCourse.isEnrolled && inspectCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(inspectCourse.id);setInspectCourseId(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
                 <button
-                  onClick={() => setInspectCourse(null)}
+                  onClick={() => setInspectCourseId(null)}
                   className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   Close
@@ -395,7 +406,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
                 <button
                   onClick={() => {
                     onToggleEnroll(inspectCourse.id);
-                    setInspectCourse(null);
+                    setInspectCourseId(null);
                   }}
                   className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs"
                 >

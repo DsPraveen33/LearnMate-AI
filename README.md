@@ -1,175 +1,59 @@
-# LearnMate – Personalized Course Pathways
+# LearnMate AI — Personalized Course Pathways
 
-**IBM SkillsBuild AICTE-2026 | Problem Statement 12**
-
-LearnMate is a full-stack web application that generates a personalized, stage-by-stage
-learning roadmap for any student based on their name, area of interest, skill level,
-learning goal, and available study hours.  The AI backbone is **IBM Granite**
-(`ibm/granite-13b-instruct-v2`) running on **IBM watsonx.ai** (IBM Cloud Lite).
-
----
+An IBM SkillsBuild / AICTE internship project that combines personalized learning roadmaps, the IBM watsonx.ai mentor, skills assessments and a personal learning workspace.
 
 ## Features
 
-| # | Feature |
-|---|---------|
-| 1 | Student intake form — collects name, interest, skill level, goal, and weekly hours |
-| 2 | AI-generated personalized roadmap via **IBM Granite (watsonx.ai)** |
-| 3 | Roadmap with 4–6 learning stages, topics, projects/practice, resources, and duration |
-| 4 | Interactive **progress tracker** — mark each stage as completed |
-| 5 | Visual progress bar and completion percentage |
-| 6 | **Adaptive roadmap** — update interest / level / goal / hours and regenerate instantly |
-| 7 | Built-in fallback engine (no credentials needed for demo/testing) |
-| 8 | Clean, responsive, student-friendly UI |
-| 9 | Fully runnable with a single command |
+- Registration and sign-in with isolated student data
+- AI-generated career roadmaps and contextual mentor chat using IBM Granite
+- Searchable course catalog with enrollment, withdrawal and re-enrollment that retains progress
+- Enrollment filters for active, completed and available courses
+- Skill assessments, task tracking and a personal progress dashboard
 
----
+## Main application
 
-## Technology Stack
+The current app is the **React + TypeScript frontend** in `frontend/` and the **FastAPI backend** in `backend/`, backed by SQLite by default. The older Flask demo is documented in [Legacy Flask demo](docs/LEGACY_FLASK.md).
 
-| Layer | Technology |
-|-------|-----------|
-| Backend | Python 3.10+ · Flask 3 |
-| AI | IBM Granite 13B Instruct v2 via IBM watsonx.ai REST API |
-| Auth | IBM IAM token exchange |
-| Frontend | Vanilla HTML5 / CSS3 / ES6 JavaScript (no framework) |
-| Config | python-dotenv |
+## Run locally on Windows
 
----
+Open a terminal in the project root and run the backend:
 
-## Project Structure
-
-```
-LearnMate_AI/
-├── app.py               ← Flask application & IBM Granite integration
-├── requirements.txt     ← Python dependencies
-├── .env.example         ← Template for IBM credentials
-├── .env                 ← Your actual credentials (not committed)
-├── templates/
-│   ├── index.html       ← Student intake form
-│   └── roadmap.html     ← Roadmap display & progress tracker
-├── static/
-│   ├── style.css        ← Responsive stylesheet
-│   └── main.js          ← Client-side logic (form, roadmap, tracker, adapt)
-└── README.md
-```
-
----
-
-## Setup Instructions
-
-### Prerequisites
-
-- Python 3.10 or higher
-- `pip` (bundled with Python)
-- An **IBM Cloud Lite** account (free) — only required for live Granite AI calls
-
-### 1 — Clone / open the project
-
-```bash
-cd path/to/LearnMate_AI
-```
-
-### 2 — Create a virtual environment
-
-```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
-
-# macOS / Linux
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3 — Install dependencies
-
-```bash
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+uvicorn app.main:app --reload --port 8000
 ```
 
-### 4 — Configure IBM Granite credentials (optional for local demo)
+Set `WATSONX_API_KEY`, `WATSONX_PROJECT_ID`, `WATSONX_URL` and `WATSONX_MODEL_ID` in `backend/.env` to enable live IBM watsonx.ai calls. Never commit your actual credentials.
 
-Copy `.env.example` to `.env` and fill in your values:
+In another terminal, from the project root:
 
-```bash
-copy .env.example .env      # Windows
-# or
-cp .env.example .env        # macOS / Linux
+```powershell
+cd frontend
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm run dev
 ```
 
-Edit `.env`:
+Set `VITE_API_URL=http://localhost:8000` in `frontend/.env`. Open the URL reported by Vite. API documentation is available at `http://localhost:8000/docs`.
 
-```
-IBM_API_KEY=<your IBM Cloud API key>
-IBM_PROJECT_ID=<your watsonx.ai project ID>
-IBM_REGION=us-south
-```
+## Verification
 
-> **Where to get these values**
->
-> 1. Sign in at <https://cloud.ibm.com> (Lite account is free).
-> 2. Create a **watsonx.ai** service instance.
-> 3. Inside watsonx.ai Studio, create a **Project** and copy the **Project ID**.
-> 4. Go to **Manage → Access (IAM) → API keys** and generate an API key.
->
-> **If you skip this step**, LearnMate will use its built-in rule-based roadmap
-> engine — the app is fully functional for demos without any IBM credentials.
-
-### 5 — Run the application
-
-```bash
-python app.py
+```powershell
+# From backend, with the virtual environment active
+python -m pytest -q
+# From frontend
+npm run build
 ```
 
-The server starts on **http://127.0.0.1:5000**.
+The `backend/tests/test_enrollment.py` tests cover enrollment, duplicate requests, withdrawal, retained completion and separate student records. Live watsonx.ai calls require valid IBM Cloud credentials and are not covered by the mock service tests.
 
----
+## More information
 
-## Usage
-
-1. Open **http://127.0.0.1:5000** in your browser.
-2. Fill in the five fields on the intake form and click **Generate My Roadmap**.
-3. LearnMate calls IBM Granite and displays your personalized roadmap.
-4. Expand any stage to view topics, projects, and resources.
-5. Click **Mark as Completed** (or the circle icon) to track your progress.
-6. Click **✏️ Adapt My Roadmap** in the header to change your interest, level, goal, or hours and regenerate.
-
----
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/generate` | Generate a new roadmap from a student profile |
-| `GET`  | `/api/profile`  | Return the current session profile |
-| `POST` | `/api/progress` | Update stage completion status |
-| `GET`  | `/api/progress` | Retrieve current progress |
-| `POST` | `/api/adapt`    | Regenerate roadmap with updated profile |
-
-### Sample `POST /api/generate` payload
-
-```json
-{
-  "name":     "Priya Sharma",
-  "interest": "Data Science",
-  "level":    "Beginner",
-  "goal":     "Land a data analyst role within 6 months",
-  "hours":    "12"
-}
-```
-
----
-
-## IBM Cloud Lite Compatibility
-
-- Uses the **free tier** of IBM watsonx.ai — no billing required.
-- Model: `ibm/granite-13b-instruct-v2` (available under Lite).
-- Authentication: IBM IAM API key → short-lived bearer token (handled automatically).
-- No data is stored outside your IBM Cloud project.
-
----
-
-## License
-
-This project is submitted as part of the **IBM SkillsBuild AICTE Internship 2026**.
+- [Architecture](ARCHITECTURE.md)
+- [API documentation](API_DOCUMENTATION.md)
+- [Project presentation documentation](docs/PROJECT_PRESENTATION.md)
+- [Legacy Flask application](docs/LEGACY_FLASK.md)

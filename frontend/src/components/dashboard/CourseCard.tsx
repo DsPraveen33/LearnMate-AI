@@ -137,8 +137,8 @@ export const CourseCard: React.FC<CourseCardProps> = ({
                 onClick={() => onSelectCourse(course)}
                 className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
               >
-                <span>Continue</span>
-                <ArrowRight className="w-3 h-3" />
+                <span>{course.progressPercentage === 100 ? 'Completed' : 'Continue'}</span>
+                {course.progressPercentage === 100 ? <Check className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}
               </button>
             ) : (
               <button

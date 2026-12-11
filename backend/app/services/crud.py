@@ -152,7 +152,7 @@ def get_courses(
         stmt = stmt.where(Course.category == category)
     if level:
         stmt = stmt.where(Course.level == level)
-    stmt = stmt.offset(skip).limit(limit)
+    stmt = stmt.order_by(Course.id).offset(skip).limit(limit)
     return list(db.scalars(stmt).all())
 
 
@@ -286,8 +286,17 @@ def get_progress_by_student(
     stmt = select(StudentProgress).where(StudentProgress.student_id == student_id)
     if course_id:
         stmt = stmt.where(StudentProgress.course_id == course_id)
-    stmt = stmt.offset(skip).limit(limit)
+    stmt = stmt.order_by(StudentProgress.id).offset(skip).limit(limit)
     return list(db.scalars(stmt).all())
+
+
+def get_course_enrollment(db: Session, student_id: int, course_id: int) -> Optional[StudentProgress]:
+    stmt = select(StudentProgress).where(
+        StudentProgress.student_id == student_id,
+        StudentProgress.course_id == course_id,
+        StudentProgress.task_id == 'enrollment',
+    ).order_by(StudentProgress.id)
+    return db.scalars(stmt).first()
 
 
 def create_progress(

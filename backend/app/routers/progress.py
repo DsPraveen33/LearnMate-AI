@@ -29,6 +29,8 @@ def create_progress(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Student with ID {progress_in.student_id} not found.",
         )
+    if progress_in.task_id == 'enrollment' and not progress_in.course_id:
+        raise HTTPException(422, 'Course enrollment requires a course ID.')
     if progress_in.course_id:
         course = crud.get_course(db, progress_in.course_id)
         if not course:
@@ -36,6 +38,16 @@ def create_progress(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Course with ID {progress_in.course_id} not found.",
             )
+    if progress_in.task_id == 'enrollment':
+        existing = crud.get_course_enrollment(db, progress_in.student_id, progress_in.course_id)
+        if existing is not None:
+            return existing
+        if not course.is_published:
+            raise HTTPException(409, 'This course is not available for enrollment.')
+        progress_in = progress_in.model_copy(update={
+            'task_title': course.title, 'status': 'in_progress',
+            'progress_percentage': 0.0, 'time_spent_minutes': 0, 'completed_at': None,
+        })
     return crud.create_progress(db, progress_in)
 
 

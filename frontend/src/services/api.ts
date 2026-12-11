@@ -129,8 +129,14 @@ export const api = {
     const params = new URLSearchParams();
     if (category && category !== 'All') params.append('category', category);
     if (level && level !== 'All') params.append('level', level);
-    const query = params.toString() ? `?${params.toString()}` : '';
-    return request(`/api/courses${query}`);
+    const all: any[] = [];
+    for (let skip = 0; ; skip += 100) {
+      params.set('skip', String(skip));
+      params.set('limit', '100');
+      const page = await request<any[]>(`/api/courses?${params.toString()}`);
+      all.push(...page);
+      if (page.length < 100) return all;
+    }
   },
 
   async getCourse(id: number): Promise<any> {
