@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -112,7 +113,7 @@ def get_watsonx_service() -> WatsonxService:
     if model == "granite-4-h-small":
         model = "ibm/granite-4-h-small"
     api_key = _get("WATSONX_API_KEY") or _get("WATSONX_APIKEY")
-    project_id = _get("WATSONX_PROJECT_ID", "18877ee5-cf51-4a43-88f4-6c4625c674ab")
+    project_id = _get("WATSONX_PROJECT_ID")
     endpoint = _get("WATSONX_URL", _DALLAS_URL).rstrip("/")
     return WatsonxService(
         api_key,

@@ -4,7 +4,7 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from app.services.watsonx_service import WatsonxError, WatsonxService
+from app.services.watsonx_service import WatsonxError, WatsonxService, get_watsonx_service
 
 PROJECT_ID = "18877ee5-cf51-4a43-88f4-6c4625c674ab"
 
@@ -89,3 +89,19 @@ def test_missing_api_key_blocks_requests():
     with pytest.raises(WatsonxError) as error:
         make_service(handler, key="").generate_json("instructions", "context")
     assert error.value.http_status == 503
+
+
+def test_get_watsonx_service_falls_back_to_os_environ(monkeypatch, tmp_path):
+    monkeypatch.setattr("app.services.watsonx_service.dotenv_values", lambda *a, **kw: {})
+    monkeypatch.setenv("WATSONX_API_KEY", "env-api-key")
+    monkeypatch.setenv("WATSONX_PROJECT_ID", "env-project-id")
+    monkeypatch.setenv("WATSONX_URL", "https://us-south.ml.cloud.ibm.com")
+    monkeypatch.setenv("WATSONX_MODEL_ID", "granite-4-h-small")
+    get_watsonx_service.cache_clear()
+    try:
+        service = get_watsonx_service()
+        assert service._api_key == "env-api-key"
+        assert service._project_id == "env-project-id"
+        assert service._model_id == "ibm/granite-4-h-small"
+    finally:
+        get_watsonx_service.cache_clear()

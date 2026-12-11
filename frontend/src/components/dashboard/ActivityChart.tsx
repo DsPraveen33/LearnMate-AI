@@ -20,7 +20,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
           <div className="flex items-center gap-2">
             <h3 className="font-bold text-base text-slate-900">Weekly Learning Activity</h3>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-              On Track
+              Your activity
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">Hours spent studying across the past 7 days</p>
@@ -45,7 +45,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
           {data.map((item, index) => {
             const heightPercent = Math.min(100, Math.round((item.hours / maxHours) * 100));
             const isHovered = activeBar === index;
-            const isToday = item.day === 'Sat'; // Current simulated day
+            const isToday = index === data.length-1;
 
             return (
               <div
@@ -97,9 +97,9 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({ data }) => {
       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
         <div className="flex items-center gap-1.5 text-orange-600 font-medium">
           <Flame className="w-4 h-4 fill-orange-500" />
-          <span>7 of 7 days completed this week</span>
+          <span>{data.filter(d=>d.hours>0 || d.completedModules>0).length} of 7 active days</span>
         </div>
-        <span className="text-slate-400 text-[11px]">Goal: 12 hrs/week (173% reached)</span>
+        <span className="text-slate-400 text-[11px]">Based on your saved learning records</span>
       </div>
     </div>
   );

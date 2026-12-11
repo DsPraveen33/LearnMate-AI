@@ -31,6 +31,10 @@ export interface RoadmapDraft {
   }[];
 }
 
+const SESSION_KEY = 'learnmate.session';
+export const getSessionToken = () => sessionStorage.getItem(SESSION_KEY);
+export const setSessionToken = (token: string | null) => token ? sessionStorage.setItem(SESSION_KEY, token) : sessionStorage.removeItem(SESSION_KEY);
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.PROD
@@ -51,6 +55,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    ...(getSessionToken() ? { Authorization: `Bearer ${getSessionToken()}` } : {}),
     ...options.headers,
   };
 
@@ -86,17 +91,27 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
+  async register(data: {name: string; email: string; password: string}): Promise<any> {
+    return request('/api/auth/register', {method: 'POST', body: JSON.stringify(data)});
+  },
+  async login(data: {email: string; password: string}): Promise<any> {
+    return request('/api/auth/login', {method: 'POST', body: JSON.stringify(data)});
+  },
+  async me(): Promise<any> { return request('/api/auth/me'); },
+  async logout(): Promise<void> { return request('/api/auth/logout', {method: 'POST'}); },
+  async getMentorHistory(studentId: number): Promise<any[]> { return request(`/api/mentor/history?student_id=${studentId}`); },
+  async clearMentorHistory(studentId: number): Promise<void> { return request(`/api/mentor/history?student_id=${studentId}`, {method: 'DELETE'}); },
   // System Health
   async checkHealth(): Promise<{ status: string; database?: string }> {
     return request('/health');
   },
 
   // Student Profile
-  async getStudent(id: number = 1): Promise<any> {
+  async getStudent(id: number): Promise<any> {
     return request(`/api/students/${id}`);
   },
 
-  async updateStudent(id: number = 1, data: any): Promise<any> {
+  async updateStudent(id: number, data: any): Promise<any> {
     return request(`/api/students/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
@@ -147,7 +162,7 @@ export const api = {
   },
 
   // Roadmaps
-  async getRoadmaps(studentId: number = 1, skip = 0): Promise<SavedRoadmap[]> {
+  async getRoadmaps(studentId: number, skip = 0): Promise<SavedRoadmap[]> {
     return request(`/api/roadmaps?student_id=${studentId}&skip=${skip}&limit=100`);
   },
 
@@ -182,8 +197,8 @@ export const api = {
   },
 
   // Assessments
-  async getAssessments(studentId: number = 1): Promise<any[]> {
-    return request(`/api/assessments?student_id=${studentId}`);
+  async getAssessments(studentId: number): Promise<any[]> {
+    const all:any[]=[]; for(let skip=0;;skip+=100){const page=await request<any[]>(`/api/assessments?student_id=${studentId}&skip=${skip}&limit=100`);all.push(...page);if(page.length<100)return all;}
   },
 
   async submitAssessment(data: {
@@ -203,11 +218,11 @@ export const api = {
   },
 
   // Progress / Tasks
-  async getProgress(studentId: number = 1, courseId?: number): Promise<any[]> {
+  async getProgress(studentId: number, courseId?: number): Promise<any[]> {
     const query = courseId
       ? `?student_id=${studentId}&course_id=${courseId}`
       : `?student_id=${studentId}`;
-    return request(`/api/progress${query}`);
+    const all:any[]=[];for(let skip=0;;skip+=100){const page=await request<any[]>(`/api/progress${query}&skip=${skip}&limit=100`);all.push(...page);if(page.length<100)return all;}
   },
 
   async createProgress(data: {

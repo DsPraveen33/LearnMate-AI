@@ -37,6 +37,7 @@ interface DashboardPageProps {
   onToggleTask: (taskId: string) => void;
   onAddTask: (title: string, course: string, duration: number) => void;
   onToggleEnroll: (courseId: string | number) => void;
+  onCompleteCourse: (courseId: string | number) => void;
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -50,6 +51,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onToggleTask,
   onAddTask,
   onToggleEnroll,
+  onCompleteCourse,
 }) => {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
@@ -76,8 +78,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <StatCard
           title="Active Pathways"
           value={enrolledCourses.length}
-          subtitle="4 courses currently in progress"
-          trend={{ value: '+1 this month', isPositive: true }}
+          subtitle={`${enrolledCourses.length} enrolled courses`}
           icon={BookOpen}
           colorScheme="blue"
         />
@@ -85,15 +86,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           title="Study Time Logged"
           value={`${student.totalHours} hrs`}
           subtitle="Total interactive learning time"
-          trend={{ value: '+14% vs last week', isPositive: true }}
           icon={Clock}
           colorScheme="indigo"
         />
         <StatCard
           title="Skills Mastered"
           value={student.skillsMastered}
-          subtitle="16 verified by diagnostic labs"
-          trend={{ value: '+3 newly added', isPositive: true }}
+          subtitle="From your saved assessments"
           icon={Award}
           colorScheme="violet"
         />
@@ -166,9 +165,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-lg text-slate-900">Recommended Courses for Alex</h3>
+            <h3 className="font-bold text-lg text-slate-900">Explore courses, {student.name.split(" ")[0]}</h3>
             <p className="text-xs text-slate-500">
-              Curated by LearnMate AI based on your diagnostic results and learning speed
+              Browse the course catalog and add courses to your learning plan.
             </p>
           </div>
 
@@ -176,7 +175,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             onClick={() => onNavigateTab('courses')}
             className="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 cursor-pointer"
           >
-            <span>Explore All 24 Courses</span>
+            <span>Explore all {courses.length} courses</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -241,6 +240,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+              {selectedCourse.isEnrolled && selectedCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(selectedCourse.id);setSelectedCourse(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
               <button
                 onClick={() => setSelectedCourse(null)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
@@ -254,7 +254,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 }}
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs"
               >
-                {selectedCourse.isEnrolled ? 'Open Course Player' : 'Enroll Free in Course'}
+                {selectedCourse.isEnrolled ? 'Withdraw enrollment' : 'Enroll Free in Course'}
               </button>
             </div>
           </div>

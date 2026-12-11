@@ -8,17 +8,9 @@ import { AIMentorPage } from './components/pages/AIMentorPage';
 import { ProgressTrackerPage } from './components/pages/ProgressTrackerPage';
 import { ProfilePage } from './components/pages/ProfilePage';
 import { api, type SavedRoadmap } from './services/api';
-import {
-  initialStudent,
-  initialTasks,
-  skillsList,
-  coursesCatalog,
-  mainPathway,
-  sampleAssessmentQuestions,
-  initialNotifications,
-  badgesList,
-  weeklyActivityData,
-} from './data/mockData';
+import { sampleAssessmentQuestions } from './data/mockData';
+import { AuthPage } from './components/pages/AuthPage';
+import { getSessionToken, setSessionToken } from './services/api';
 import {
   NavigationTab,
   StudentProfile,
@@ -28,8 +20,9 @@ import {
   LearningPathway,
   PathwayModule,
   PathwayStage,
+  NotificationItem,
 } from './types';
-import { Sparkles, X, AlertTriangle } from 'lucide-react';
+import { Sparkles, X, AlertTriangle, LogOut } from 'lucide-react';
 
 function toLearningPathway(saved: SavedRoadmap): LearningPathway {
   const stages: PathwayStage[] = JSON.parse(saved.stages_json);
@@ -56,510 +49,82 @@ function toLearningPathway(saved: SavedRoadmap): LearningPathway {
   };
 }
 
+const emptyPathway: LearningPathway = {id: 'none', title: 'Your learning path', subtitle: 'Create a roadmap to begin', description: 'Generate a personalized roadmap based on your goal and current skills.', totalStages: 0, totalModules: 0, completedModules: 0, estimatedTotalHours: 0, stages: []};
+const defaultAvatar = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="16" fill="%23e0e7ff"/%3E%3Ccircle cx="32" cy="24" r="11" fill="%234f46e5"/%3E%3Cpath d="M13 58c0-16 38-16 38 0" fill="%234f46e5"/%3E%3C/svg%3E';
+const emptyStudent = (id:number): StudentProfile => ({id,name:'',email:'',title:'Student',track:'',avatar:defaultAvatar,currentStreak:0,longestStreak:0,streakFrozen:false,totalHours:0,completedCourses:0,skillsMastered:0,pathwayCompletion:0,level:1,xpPoints:0,xpToNextLevel:500,dailyGoalMinutes:45,weeklyGoalHours:5,preferredLearningStyle:'Hands-on Labs',careerGoal:''});
+const emptyWeek = () => Array.from({length:7},(_,i)=>{const date=new Date();date.setDate(date.getDate()-6+i);return {day:date.toLocaleDateString('en-US',{weekday:'short'}),date:date.toDateString(),hours:0,completedModules:0};});
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
-  const [student, setStudent] = useState<StudentProfile>(initialStudent);
-  const [tasks, setTasks] = useState<LearningTask[]>(initialTasks);
-  const [courses, setCourses] = useState<Course[]>(coursesCatalog);
-  const [skills, setSkills] = useState<SkillItem[]>(skillsList);
-  const [pathway, setPathway] = useState<LearningPathway>(mainPathway);
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const [isLoading, setIsLoading] = useState(true);
-  const [isConnectedToBackend, setIsConnectedToBackend] = useState(false);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === message ? null : prev));
-    }, 4000);
-  };
-
-  // ========================================================
-  // Fetch Real Data from FastAPI + SQLite Backend on Startup
-  // ========================================================
-  const loadBackendData = useCallback(async () => {
-    setIsLoading(true);
-    setConnectionError(null);
-    try {
-      // 1. Health check
-      await api.checkHealth();
-      setIsConnectedToBackend(true);
-
-      // 2. Fetch Student Profile from /api/students/1
-      const studentData = await api.getStudent(1);
-      if (studentData) {
-        setStudent((prev) => ({
-          ...prev,
-          id: studentData.id,
-          name: studentData.name,
-          email: studentData.email,
-          title: studentData.title || prev.title,
-          track: studentData.track || prev.track,
-          careerGoal: studentData.career_goal || prev.careerGoal,
-          preferredLearningStyle:
-            studentData.preferred_learning_style || prev.preferredLearningStyle,
-          dailyGoalMinutes:
-            studentData.daily_goal_minutes || prev.dailyGoalMinutes,
-          currentStreak: studentData.current_streak ?? prev.currentStreak,
-          totalHours: studentData.total_hours ?? prev.totalHours,
-          level: studentData.level ?? prev.level,
-          xpPoints: studentData.xp_points ?? prev.xpPoints,
-        }));
-      }
-
-      // 3. Fetch Courses from /api/courses
-      const dbCourses = await api.getCourses();
-      if (dbCourses && dbCourses.length > 0) {
-        const mappedCourses: Course[] = dbCourses.map((c: any, idx: number) => {
-          let syllabus = [];
-          try {
-            if (c.syllabus_json) {
-              syllabus = JSON.parse(c.syllabus_json);
-            }
-          } catch {
-            syllabus = [];
-          }
-          const defaultGrads = [
-            'from-blue-600 to-indigo-700',
-            'from-indigo-600 to-violet-700',
-            'from-violet-600 to-purple-800',
-            'from-cyan-600 to-blue-700',
-            'from-emerald-600 to-teal-700',
-          ];
-          return {
-            id: c.id,
-            code: c.code,
-            title: c.title,
-            description: c.description,
-            category: c.category,
-            instructor: {
-              name: c.instructor_name || 'LearnMate Faculty',
-              role: 'Senior AI Specialist',
-              avatar: `https://images.unsplash.com/photo-${1534528741775 + idx}?auto=format&fit=crop&w=256&q=80`,
-            },
-            level: (c.level as any) || 'Intermediate',
-            durationHours: c.duration_hours || 6.0,
-            modulesCount: syllabus.length > 0 ? syllabus.length * 3 : 10,
-            rating: c.rating || 4.9,
-            reviewCount: 300 + idx * 120,
-            enrolledStudents: 1500 + idx * 800,
-            progressPercentage: idx < 2 ? (idx === 0 ? 72 : 45) : undefined,
-            isEnrolled: idx < 3,
-            isFeatured: idx === 0 || idx === 2,
-            tags: [c.category, c.level, 'Verified'],
-            gradient: defaultGrads[idx % defaultGrads.length],
-            syllabus: syllabus.length > 0 ? syllabus : [
-              { week: 1, title: 'Foundations & Architecture', topics: ['Core concepts', 'Environment setup'] },
-              { week: 2, title: 'Hands-on Implementation', topics: ['Code laboratories', 'State persistence'] },
-            ],
-          };
-        });
-        setCourses(mappedCourses);
-      }
-
-      // 4. Fetch Skills from /api/skills
-      const dbSkills = await api.getSkills();
-      if (dbSkills && dbSkills.length > 0) {
-        const mappedSkills: SkillItem[] = dbSkills.map((s: any, idx: number) => ({
-          id: s.id,
-          name: s.name,
-          category: s.category,
-          level: (idx === 0 ? 'Advanced' : idx === 1 ? 'Expert' : 'Proficient') as any,
-          percentage: 85 - idx * 5,
-          modulesCount: 12 + idx * 2,
-          recentGain: 10 + (idx % 5),
-        }));
-        setSkills(mappedSkills);
-      }
-
-      // 5. Fetch Roadmaps from /api/roadmaps
-      let latestRoadmap: SavedRoadmap | undefined;
-      for (let skip = 0; ; skip += 100) {
-        const page = await api.getRoadmaps(1, skip);
-        for (const roadmap of page) {
-          if (!latestRoadmap || roadmap.id > latestRoadmap.id) latestRoadmap = roadmap;
-        }
-        if (page.length < 100) break;
-      }
-      if (latestRoadmap) {
-        try {
-          setPathway(toLearningPathway(latestRoadmap));
-        } catch {
-          // Keep the existing fallback for legacy records with unreadable stages.
-        }
-      }
-
-      // 6. Fetch Progress Records from /api/progress
-      const dbProgress = await api.getProgress(1);
-      if (dbProgress && dbProgress.length > 0) {
-        const mappedTasks: LearningTask[] = dbProgress.map((p: any) => ({
-          id: `task-${p.id}`,
-          dbId: p.id,
-          title: p.task_title || 'Learning Task',
-          course: 'Agentic AI Pathway',
-          dueDate: p.status === 'completed' ? 'Completed' : 'Upcoming',
-          durationMinutes: p.time_spent_minutes || 30,
-          completed: p.status === 'completed',
-          priority: p.progress_percentage > 50 ? 'high' : 'medium',
-          category: 'coding',
-        }));
-        setTasks(mappedTasks);
-      }
-    } catch (err: any) {
-      console.warn('Backend connection notice:', err.message);
-      setIsConnectedToBackend(false);
-      setConnectionError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadBackendData();
-  }, [loadBackendData]);
-
-  // ========================================================
-  // Real API Actions (Create, Read, Update, Delete)
-  // ========================================================
-
-  const handleToggleTask = async (taskId: string) => {
-    const task = tasks.find((t) => t.id === taskId);
-    if (!task) return;
-
-    const nextCompleted = !task.completed;
-    const nextStatus = nextCompleted ? 'completed' : 'in_progress';
-    const nextPercentage = nextCompleted ? 100 : 50;
-
-    // Optimistic UI update
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: nextCompleted } : t))
-    );
-
-    // Call API if dbId exists
-    if (task.dbId) {
-      try {
-        await api.updateProgress(task.dbId, {
-          status: nextStatus,
-          progress_percentage: nextPercentage,
-        });
-      } catch (err: any) {
-        console.error('Failed to update progress in backend:', err);
-      }
-    }
-
-    if (nextCompleted) {
-      const newXp = student.xpPoints + 50;
-      setStudent((s) => ({ ...s, xpPoints: newXp }));
-      try {
-        await api.updateStudent(student.id || 1, { xp_points: newXp });
-      } catch (err) {
-        // Silently handled
-      }
-      showToast('Task completed! +50 XP saved to database.');
-    }
-  };
-
-  const handleAddTask = async (
-    title: string,
-    courseName: string,
-    durationMinutes: number
-  ) => {
-    try {
-      const created = await api.createProgress({
-        student_id: student.id || 1,
-        task_title: title,
-        status: 'in_progress',
-        progress_percentage: 0,
-        time_spent_minutes: durationMinutes,
-      });
-
-      const newTask: LearningTask = {
-        id: `task-${created.id}`,
-        dbId: created.id,
-        title: created.task_title,
-        course: courseName,
-        durationMinutes: created.time_spent_minutes,
-        completed: false,
-        priority: 'medium',
-        category: 'coding',
-        dueDate: 'Upcoming',
-      };
-      setTasks((prev) => [newTask, ...prev]);
-      showToast(`Task "${title}" created and saved to SQLite.`);
-    } catch (err: any) {
-      const fallbackTask: LearningTask = {
-        id: `task-${Date.now()}`,
-        title,
-        course: courseName,
-        durationMinutes,
-        completed: false,
-        priority: 'medium',
-        category: 'coding',
-        dueDate: 'Upcoming',
-      };
-      setTasks((prev) => [fallbackTask, ...prev]);
-      showToast(`Added task: "${title}"`);
-    }
-  };
-
-  const handleToggleEnroll = async (courseId: string | number) => {
-    setCourses((prev) =>
-      prev.map((c) => {
-        if (c.id === courseId) {
-          const nextState = !c.isEnrolled;
-          showToast(
-            nextState
-              ? `Enrolled in "${c.title}"! Course record updated.`
-              : `Withdrawn from "${c.title}".`
-          );
-          return {
-            ...c,
-            isEnrolled: nextState,
-            progressPercentage: nextState ? 0 : undefined,
-          };
-        }
-        return c;
-      })
-    );
-  };
-
-  const handleAddCourse = async (courseData: Partial<Course>) => {
-    try {
-      const created = await api.createCourse({
-        code: courseData.code || `AI-${Date.now().toString().slice(-3)}`,
-        title: courseData.title || 'Untitled Course',
-        description: courseData.description || 'Course overview...',
-        category: courseData.category || 'Agentic AI',
-        level: courseData.level || 'Intermediate',
-        duration_hours: courseData.durationHours || 5.0,
-        rating: 5.0,
-        instructor_name: 'Dr. Elena Rostova',
-      });
-      showToast(`Course "${created.title}" saved to SQLite database!`);
-      loadBackendData();
-    } catch (err: any) {
-      showToast(`Error creating course: ${err.message}`);
-      throw err;
-    }
-  };
-
-  const handleDeleteCourse = async (courseId: string | number) => {
-    try {
-      const numId = typeof courseId === 'number' ? courseId : parseInt(String(courseId), 10);
-      if (!isNaN(numId)) {
-        await api.deleteCourse(numId);
-        showToast('Course deleted from SQLite database.');
-        setCourses((prev) => prev.filter((c) => c.id !== courseId));
-      }
-    } catch (err: any) {
-      showToast(`Error deleting course: ${err.message}`);
-    }
-  };
-
-  const handleCompleteAssessment = async (score: number) => {
-    const isPassing = score >= 80;
-    const addedXp = score * 3;
-    const newXp = student.xpPoints + addedXp;
-    const newSkillsMastered = student.skillsMastered + (isPassing ? 1 : 0);
-
-    setStudent((s) => ({
-      ...s,
-      xpPoints: newXp,
-      skillsMastered: newSkillsMastered,
-    }));
-
-    // Save assessment result to backend SQLite database
-    try {
-      await api.submitAssessment({
-        student_id: student.id || 1,
-        skill_track: 'Agentic AI Systems Architect',
-        score: score,
-        total_questions: 5,
-        correct_answers: Math.round((score / 100) * 5),
-        strengths_json: JSON.stringify([
-          'Cyclical StateGraph architecture',
-          'Deterministic tool calling with Pydantic',
-        ]),
-        improvements_json: JSON.stringify([
-          'Checkpointer PostgreSQL persistence tuning',
-        ]),
-      });
-
-      // Update student XP in backend database
-      await api.updateStudent(student.id || 1, {
-        xp_points: newXp,
-      });
-
-      showToast(
-        `Diagnostic result (${score}%) saved to SQLite! +${addedXp} XP recorded.`
-      );
-    } catch (err: any) {
-      showToast(`Diagnostic finished with ${score}%.`);
-    }
-  };
-
-  const handleLaunchModule = async (module: PathwayModule) => {
-    showToast(`Launching interactive learning lab: "${module.title}"...`);
-    try {
-      await api.createProgress({
-        student_id: student.id || 1,
-        task_title: `Lab: ${module.title}`,
-        status: 'in_progress',
-        progress_percentage: 25,
-        time_spent_minutes: 15,
-      });
-    } catch {
-      // Ignored
-    }
-  };
-
-  const handleUpdateProfile = async (updated: Partial<StudentProfile>) => {
-    setStudent((prev) => ({ ...prev, ...updated }));
-
-    // Persist changes to FastAPI backend
-    try {
-      await api.updateStudent(student.id || 1, {
-        name: updated.name,
-        email: updated.email,
-        career_goal: updated.careerGoal,
-        daily_goal_minutes: updated.dailyGoalMinutes,
-        preferred_learning_style: updated.preferredLearningStyle,
-      });
-      showToast('Profile and preferences persisted to SQLite database!');
-    } catch (err: any) {
-      showToast('Profile updated locally.');
-    }
-  };
-
-  const handleMarkAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    showToast('All notifications marked as read.');
-  };
-
-  return (
-    <Layout
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      student={student}
-      savedPathway={pathway.dbId == null ? null : pathway}
-      notifications={notifications}
-      onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-    >
-      {/* Backend Connectivity Status Bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs text-xs">
-        <div className="flex items-center gap-2">
-          {isConnectedToBackend ? (
-            <span className="flex items-center gap-1.5 font-bold text-emerald-700">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Connected to FastAPI & SQLite Database
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 font-semibold text-amber-700">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-              Backend Standby ({connectionError || 'Connecting...'})
-            </span>
-          )}
-          <span className="text-slate-400">•</span>
-          <span className="text-slate-500">Student ID: #{student.id || 1} ({student.name})</span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={loadBackendData}
-            className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
-          >
-            Sync with Database
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Toast Alert */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="text-slate-400 hover:text-white ml-2 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Dynamic Tab Page Rendering */}
-      {activeTab === 'dashboard' && (
-        <DashboardPage
-          pathway={pathway}
-          student={student}
-          skills={skills}
-          tasks={tasks}
-          courses={courses}
-          weeklyActivity={weeklyActivityData}
-          onNavigateTab={setActiveTab}
-          onToggleTask={handleToggleTask}
-          onAddTask={handleAddTask}
-          onToggleEnroll={handleToggleEnroll}
-        />
-      )}
-
-      {activeTab === 'pathway' && (
-        <LearningPathPage
-          pathway={pathway}
-          studentId={student.id || 1}
-          onRoadmapSaved={saved => setPathway(toLearningPathway(saved))}
-          onLaunchModule={handleLaunchModule}
-        />
-      )}
-
-      {activeTab === 'assessment' && (
-        <SkillAssessmentPage
-          questions={sampleAssessmentQuestions}
-          skills={skills}
-          onCompleteAssessment={handleCompleteAssessment}
-        />
-      )}
-
-      {activeTab === 'courses' && (
-        <CourseExplorerPage
-          courses={courses}
-          onToggleEnroll={handleToggleEnroll}
-          onAddCourse={handleAddCourse}
-          onDeleteCourse={handleDeleteCourse}
-        />
-      )}
-
-      <div hidden={activeTab !== 'mentor'}>
-        <AIMentorPage
-          key={student.id}
-          active={activeTab === 'mentor'}
-          studentId={student.id || 1}
-          pathwayTitle={pathway.dbId == null ? undefined : pathway.title}
-        />
-      </div>
-
-      {activeTab === 'progress' && (
-        <ProgressTrackerPage
-          student={student}
-          skills={skills}
-          weeklyActivity={weeklyActivityData}
-          onTriggerToast={showToast}
-        />
-      )}
-
-      {activeTab === 'profile' && (
-        <ProfilePage
-          student={student}
-          badges={badgesList}
-          onUpdateProfile={handleUpdateProfile}
-          onTriggerToast={showToast}
-        />
-      )}
-    </Layout>
-  );
+  const [id,setId] = useState<number|null>(null);
+  const [checking,setChecking] = useState(Boolean(getSessionToken()));
+  useEffect(()=>{ if (getSessionToken()) api.me().then(s=>setId(s.id)).catch(()=>setSessionToken(null)).finally(()=>setChecking(false)); },[]);
+  const logout=async()=>{try{await api.logout();}catch{}finally{setSessionToken(null);setId(null);}};
+  if (checking) return <div className="min-h-screen grid place-items-center text-slate-600">Restoring your account…</div>;
+  if (id===null) return <AuthPage onAuthenticated={setId}/>;
+  return <StudentWorkspace key={id} studentId={id} onLogout={logout}/>;
 }
 
+function StudentWorkspace({studentId,onLogout}:{studentId:number;onLogout:()=>void}) {
+  const [activeTab,setActiveTab]=useState<NavigationTab>('dashboard');
+  const [student,setStudent]=useState<StudentProfile>(()=>emptyStudent(studentId));
+  const [tasks,setTasks]=useState<LearningTask[]>([]);
+  const [courses,setCourses]=useState<Course[]>([]);
+  const [skills,setSkills]=useState<SkillItem[]>([]);
+  const [pathway,setPathway]=useState<LearningPathway>(emptyPathway);
+  const [progress,setProgress]=useState<any[]>([]);
+  const [assessments,setAssessments]=useState<any[]>([]);
+  const [weeklyActivity,setWeeklyActivity]=useState(emptyWeek);
+  const [notifications,setNotifications]=useState<NotificationItem[]>([]);
+  const [toastMessage,setToastMessage]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState<string|null>(null);
+  const showToast=(message:string)=>{ setToastMessage(message);setTimeout(()=>setToastMessage(prev=>prev===message?null:prev),4000); };
+  const loadBackendData=useCallback(async()=>{
+    setError(null);
+    try {
+      const [s,dbCourses,dbSkills,dbProgress,dbAssessments] = await Promise.all([api.getStudent(studentId),api.getCourses(),api.getSkills(),api.getProgress(studentId),api.getAssessments(studentId)]);
+      setProgress(dbProgress);setAssessments(dbAssessments);
+      const roadmapPages:SavedRoadmap[]=[]; for(let skip=0;;skip+=100){const page=await api.getRoadmaps(studentId,skip);roadmapPages.push(...page);if(page.length<100)break;}
+      const latest=roadmapPages.sort((a,b)=>b.id-a.id)[0];
+      const saved=latest?toLearningPathway(latest):emptyPathway;setPathway(saved);
+      const personalTasks=dbProgress.filter(p=>p.task_id!=='enrollment');
+      const completed=personalTasks.filter(p=>p.status==='completed');
+      const xp=completed.length*50+dbAssessments.reduce((sum,a)=>sum+Math.round(a.score*3),0);
+      const assessedTracks=new Set(dbAssessments.filter(a=>a.score>=80).map(a=>a.skill_track));
+      const week=emptyWeek(); for(const item of completed){const date=new Date(item.completed_at||item.created_at);const day=week.find(x=>x.date===date.toDateString()); if(day){day.hours+=Number(item.time_spent_minutes||0)/60;day.completedModules++;}}
+      setWeeklyActivity(week.map(x=>({...x,hours:Math.round(x.hours*100)/100})));
+      const activityDays=new Set(completed.map(p=>new Date(p.completed_at||p.created_at).toDateString()));
+      let streak=0;const day=new Date();if(!activityDays.has(day.toDateString()))day.setDate(day.getDate()-1);while(activityDays.has(day.toDateString())){streak++;day.setDate(day.getDate()-1);}
+      setStudent({...emptyStudent(studentId),name:s.name,email:s.email,title:s.title||'Student',track:s.track||'',careerGoal:s.career_goal||'',preferredLearningStyle:s.preferred_learning_style||'Hands-on Labs',dailyGoalMinutes:s.daily_goal_minutes||45,weeklyGoalHours:Math.round((s.daily_goal_minutes||45)*7/60*10)/10,totalHours:Math.round(completed.reduce((sum,p)=>sum+Number(p.time_spent_minutes||0),0)/60*100)/100,completedCourses:dbProgress.filter(p=>p.task_id==='enrollment'&&p.status==='completed').length,skillsMastered:assessedTracks.size,level:1+Math.floor(xp/500),xpPoints:xp,xpToNextLevel:(1+Math.floor(xp/500))*500,pathwayCompletion:saved.totalModules?Math.round(saved.completedModules/saved.totalModules*100):0,currentStreak:streak,longestStreak:streak,todayMinutes:Math.round(week[6].hours*60)});
+      const gradients=['from-blue-600 to-indigo-700','from-indigo-600 to-violet-700','from-cyan-600 to-blue-700'];
+      setCourses(dbCourses.map((c:any,i:number)=>{let syllabus=[];try{syllabus=JSON.parse(c.syllabus_json||'[]');}catch{} const enrolled=dbProgress.find(p=>p.task_id==='enrollment'&&p.course_id===c.id&&p.status!=='withdrawn');return {id:c.id,code:c.code,title:c.title,description:c.description,category:c.category,instructor:{name:c.instructor_name||'LearnMate',role:'Course educator',avatar:defaultAvatar},level:c.level||'Intermediate',durationHours:c.duration_hours||0,modulesCount:syllabus.length,rating:c.rating||0,reviewCount:0,enrolledStudents:0,progressPercentage:enrolled?.progress_percentage,isEnrolled:Boolean(enrolled),isFeatured:false,tags:[c.category,c.level],gradient:gradients[i%3],syllabus};}));
+      setSkills(dbSkills.map(s=>{const score=Math.max(0,...dbAssessments.filter(a=>a.skill_track===s.name).map(a=>a.score));return {id:s.id,name:s.name,category:s.category,level:score>=80?'Advanced':score>=50?'Intermediate':'Beginner',percentage:score,modulesCount:0,recentGain:0};}));
+      setTasks(personalTasks.map(p=>({id:`task-${p.id}`,dbId:p.id,title:p.task_title||'Learning task',course:p.course_id?dbCourses.find(c=>c.id===p.course_id)?.title||'Course':'Independent study',dueDate:p.status==='completed'?'Completed':'In progress',durationMinutes:p.time_spent_minutes||0,completed:p.status==='completed',priority:'medium',category:'coding'})));
+    } catch(e:any){setError(e.message||'Could not load your learning data.');} finally{setLoading(false);}
+  },[studentId]);
+  useEffect(()=>{loadBackendData();},[loadBackendData]);
+  const action=async(fn:()=>Promise<void>)=>{try{await fn();await loadBackendData();}catch(e:any){showToast(e.message||'Could not save your change.');}};
+  const handleToggleTask=(id:string)=>action(async()=>{const task=tasks.find(t=>t.id===id);if(!task?.dbId)return;await api.updateProgress(task.dbId,{status:task.completed?'in_progress':'completed',progress_percentage:task.completed?0:100,completed_at:task.completed?null:new Date().toISOString()});showToast('Task progress saved.');});
+  const handleAddTask=(title:string,_course:string,durationMinutes:number)=>action(async()=>{await api.createProgress({student_id:studentId,course_id:Number(courses.find(c=>c.title===_course)?.id)||null,task_title:title,status:'in_progress',progress_percentage:0,time_spent_minutes:durationMinutes});showToast('Task saved.');});
+  const handleToggleEnroll=(id:string|number)=>action(async()=>{const course=courses.find(c=>c.id===id);if(!course)return;const enrolled=progress.find(p=>p.task_id==='enrollment'&&p.course_id===Number(id));if(enrolled){const active=enrolled.status!=='withdrawn';if(active&&!window.confirm('Withdraw from this course? Your saved record will remain.'))return;await api.updateProgress(enrolled.id,{status:active?'withdrawn':enrolled.progress_percentage===100?'completed':'in_progress'});}else await api.createProgress({student_id:studentId,course_id:Number(id),task_id:'enrollment',task_title:course.title,status:'in_progress',progress_percentage:0,time_spent_minutes:0});showToast(enrolled&&enrolled.status!=='withdrawn'?'Enrollment withdrawn.':'Enrollment saved.');});
+  const handleCompleteCourse=(id:string|number)=>action(async()=>{const enrolled=progress.find(p=>p.task_id==='enrollment'&&p.course_id===Number(id)&&p.status!=='withdrawn');if(!enrolled)return;await api.updateProgress(enrolled.id,{status:'completed',progress_percentage:100,completed_at:new Date().toISOString()});showToast('Course completion saved.');});
+  const handleCompleteAssessment=(score:number,answers:Record<string,number>)=>action(async()=>{const results=sampleAssessmentQuestions.map(q=>({id:q.id,skill:q.skill,answer:answers[q.id]??null,correct:answers[q.id]===q.correctAnswer}));await api.submitAssessment({student_id:studentId,skill_track:'Agentic AI Systems Architect',score,total_questions:sampleAssessmentQuestions.length,correct_answers:results.filter(q=>q.correct).length,answers_json:JSON.stringify(results),strengths_json:JSON.stringify(results.filter(q=>q.correct).map(q=>q.skill)),improvements_json:JSON.stringify(results.filter(q=>!q.correct).map(q=>q.skill))});showToast(`Assessment saved: ${score}%.`);});
+  const moduleKey=(m:PathwayModule)=>`module:${pathway.dbId}:${m.id}`;
+  const handleLaunchModule=(m:PathwayModule)=>action(async()=>{if(!pathway.dbId||m.completed)return;sessionStorage.setItem(`learnmate.start.${studentId}.${moduleKey(m)}`,String(Date.now()));if(!progress.some(p=>p.task_id===moduleKey(m)))await api.createProgress({student_id:studentId,task_id:moduleKey(m),task_title:m.title,status:'in_progress',progress_percentage:0,time_spent_minutes:0});showToast('Module started. Mark it complete when you finish.');});
+  const handleCompleteModule=(m:PathwayModule)=>action(async()=>{if(!pathway.dbId)return;let unlocked=false;const updated=pathway.stages.map(stage=>{const modules=stage.modules.map(x=>({...x,completed:x.id===m.id?true:x.completed}));const complete=modules.filter(x=>x.completed).length;const status=complete===modules.length?'completed':!unlocked?'in_progress':'locked';if(status==='in_progress')unlocked=true;return {...stage,status,completionPercentage:modules.length?Math.round(100*complete/modules.length):0,modules:modules.map(x=>({...x,locked:status==='locked'&&!x.completed,inProgress:status==='in_progress'&&!x.completed}))};});const all=updated.flatMap(s=>s.modules);await api.updateRoadmap(pathway.dbId,{stages_json:JSON.stringify(updated),completion_percentage:all.length?100*all.filter(x=>x.completed).length/all.length:0});const record=progress.find(p=>p.task_id===moduleKey(m));const started=Number(sessionStorage.getItem(`learnmate.start.${studentId}.${moduleKey(m)}`)||Date.now());const minutes=Math.max(0, Math.round((Date.now()-started)/60000));if(record)await api.updateProgress(record.id,{status:'completed',progress_percentage:100,time_spent_minutes:minutes,completed_at:new Date().toISOString()});else await api.createProgress({student_id:studentId,task_id:moduleKey(m),task_title:m.title,status:'completed',progress_percentage:100,time_spent_minutes:minutes});showToast('Module completed and saved.');});
+  const handleUpdateProfile=(updated:Partial<StudentProfile>)=>action(async()=>{await api.updateStudent(studentId,{name:updated.name,email:updated.email,career_goal:updated.careerGoal,daily_goal_minutes:updated.dailyGoalMinutes,preferred_learning_style:updated.preferredLearningStyle});showToast('Profile saved.');});
+  if(loading)return <div className="min-h-screen grid place-items-center text-slate-600">Loading your learning workspace…</div>;
+  if(!student.name)return <div className="min-h-screen grid place-items-center"><div className="text-center"><p className="text-red-700">{error||'Could not load your account.'}</p><button onClick={onLogout} className="mt-4 text-indigo-600 font-bold">Sign in again</button></div></div>;
+  return <Layout activeTab={activeTab} onTabChange={setActiveTab} student={student} savedPathway={pathway.dbId==null?null:pathway} notifications={notifications} onMarkAllNotificationsRead={()=>setNotifications(prev=>prev.map(n=>({...n,read:true})))}>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs"><span className={error?'text-red-700':'text-emerald-700'}>{error?<><AlertTriangle className="inline w-4 h-4"/> {error}</>:<>● Your data is saved in your personal workspace</>}</span><div className="flex gap-4 items-center"><button onClick={loadBackendData} className="font-semibold text-indigo-600">Refresh</button><button onClick={onLogout} className="flex gap-1 items-center font-semibold text-slate-600"><LogOut size={15}/> Sign out</button></div></div>
+    {toastMessage&&<div role="status" className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg flex items-center gap-3"><Sparkles size={16}/>{toastMessage}<button onClick={()=>setToastMessage(null)}><X size={16}/></button></div>}
+    {activeTab==='dashboard'&&<DashboardPage pathway={pathway} student={student} skills={skills} tasks={tasks} courses={courses} weeklyActivity={weeklyActivity} onNavigateTab={setActiveTab} onToggleTask={handleToggleTask} onAddTask={handleAddTask} onToggleEnroll={handleToggleEnroll} onCompleteCourse={handleCompleteCourse}/>}
+    {activeTab==='pathway'&&<LearningPathPage pathway={pathway} studentId={studentId} onRoadmapSaved={saved=>{setPathway(toLearningPathway(saved));loadBackendData();}} onLaunchModule={handleLaunchModule} onCompleteModule={handleCompleteModule}/>}
+    {activeTab==='assessment'&&<SkillAssessmentPage questions={sampleAssessmentQuestions} skills={skills} onCompleteAssessment={handleCompleteAssessment}/>}
+    {activeTab==='courses'&&<CourseExplorerPage courses={courses} onToggleEnroll={handleToggleEnroll} onCompleteCourse={handleCompleteCourse}/>}
+    <div hidden={activeTab!=='mentor'}><AIMentorPage key={studentId} active={activeTab==='mentor'} studentId={studentId} pathwayTitle={pathway.dbId==null?undefined:pathway.title}/></div>
+    {activeTab==='progress'&&<ProgressTrackerPage student={student} skills={skills} weeklyActivity={weeklyActivity} tasks={tasks} assessments={assessments} onTriggerToast={showToast}/>}
+    {activeTab==='profile'&&<ProfilePage student={student} badges={[]} onUpdateProfile={handleUpdateProfile} onTriggerToast={showToast}/>}
+  </Layout>;
+}
 export default App;

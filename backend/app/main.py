@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
+from app.routers.auth import router as auth_router, authorize_student_request
 from fastapi.middleware.cors import CORSMiddleware
 from app.database.session import init_db
 from app.routers import (
@@ -25,6 +26,7 @@ app = FastAPI(
     description="Agentic AI Personalized Course Pathways - Production Backend API",
     version="1.0.0",
     lifespan=lifespan,
+    dependencies=[Depends(authorize_student_request)],
     docs_url="/docs",
     redoc_url="/redoc",
 )
@@ -46,6 +48,7 @@ app.add_middleware(
 )
 
 # Mount API Routers
+app.include_router(auth_router)
 app.include_router(students_router)
 app.include_router(skills_router)
 app.include_router(courses_router)

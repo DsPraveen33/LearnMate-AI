@@ -16,7 +16,7 @@ import { AssessmentQuestion, SkillItem } from '../../types';
 interface SkillAssessmentPageProps {
   questions: AssessmentQuestion[];
   skills: SkillItem[];
-  onCompleteAssessment: (score: number) => void;
+  onCompleteAssessment: (score: number, answers: Record<string,number>) => void;
 }
 
 export const SkillAssessmentPage: React.FC<SkillAssessmentPageProps> = ({
@@ -30,21 +30,11 @@ export const SkillAssessmentPage: React.FC<SkillAssessmentPageProps> = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number>(300); // 5 mins
 
-  // Countdown timer when active
   useEffect(() => {
     if (!isTestActive || isSubmitted) return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmitTest();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isTestActive, isSubmitted]);
+    const timer = setInterval(()=>setTimeLeft(prev=>Math.max(0,prev-1)),1000);
+    return ()=>clearInterval(timer);
+  },[isTestActive,isSubmitted]);
 
   const handleStartTest = () => {
     setSelectedAnswers({});
@@ -68,8 +58,10 @@ export const SkillAssessmentPage: React.FC<SkillAssessmentPageProps> = ({
       }
     });
     const finalScore = Math.round((correctCount / questions.length) * 100);
-    onCompleteAssessment(finalScore);
+    onCompleteAssessment(finalScore, selectedAnswers);
   };
+
+  useEffect(()=>{if(isTestActive&&!isSubmitted&&timeLeft===0)handleSubmitTest();},[timeLeft,isTestActive,isSubmitted,selectedAnswers]);
 
   const currentQ = questions[currentQuestionIndex];
   const answeredCount = Object.keys(selectedAnswers).length;

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LearnMate – Personalized Course Pathways</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- ── Header ── -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon">🎓</span>
+        <span class="brand-name">LearnMate</span>
+      </div>
+      <p class="brand-tagline">Your AI-powered personalized learning companion</p>
+    </div>
+  </header>
+
+  <!-- ── Hero ── -->
+  <section class="hero">
+    <div class="container hero-inner">
+      <h1 class="hero-title">Build Your Personalized Learning Path</h1>
+      <p class="hero-sub">
+        Answer five quick questions and LearnMate will generate a step-by-step
+        course roadmap tailored exactly to your goals, skill level, and schedule.
+      </p>
+    </div>
+  </section>
+
+  <!-- ── Intake Form ── -->
+  <main class="container">
+    <div class="card form-card">
+      <h2 class="card-title">Tell us about yourself</h2>
+
+      <form id="profileForm" novalidate>
+
+        <!-- Step 1 – Name -->
+        <div class="form-group" id="step-1">
+          <label for="name" class="form-label">
+            <span class="step-badge">1</span> What's your name?
+          </label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            class="form-input"
+            placeholder="e.g. Priya Sharma"
+            autocomplete="given-name"
+            required
+          />
+          <span class="form-error" id="error-name"></span>
+        </div>
+
+        <!-- Step 2 – Area of Interest -->
+        <div class="form-group" id="step-2">
+          <label for="interest" class="form-label">
+            <span class="step-badge">2</span> What's your area of interest?
+          </label>
+          <select id="interest" name="interest" class="form-input form-select" required>
+            <option value="" disabled selected>Select an area…</option>
+            <option value="Frontend Development">Frontend Development</option>
+            <option value="Backend Development">Backend Development</option>
+            <option value="Full Stack Development">Full Stack Development</option>
+            <option value="Data Science">Data Science</option>
+            <option value="Machine Learning & AI">Machine Learning &amp; AI</option>
+            <option value="Cybersecurity">Cybersecurity</option>
+            <option value="UI/UX Design">UI/UX Design</option>
+            <option value="Cloud Computing">Cloud Computing</option>
+            <option value="DevOps & CI/CD">DevOps &amp; CI/CD</option>
+            <option value="Mobile App Development">Mobile App Development</option>
+            <option value="Blockchain">Blockchain</option>
+            <option value="Game Development">Game Development</option>
+          </select>
+          <span class="form-error" id="error-interest"></span>
+        </div>
+
+        <!-- Step 3 – Skill Level -->
+        <div class="form-group" id="step-3">
+          <label class="form-label">
+            <span class="step-badge">3</span> What's your current skill level?
+          </label>
+          <div class="radio-group">
+            <label class="radio-card">
+              <input type="radio" name="level" value="Beginner" required />
+              <div class="radio-inner">
+                <span class="radio-icon">🌱</span>
+                <span class="radio-title">Beginner</span>
+                <span class="radio-desc">Little to no prior experience</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="level" value="Intermediate" />
+              <div class="radio-inner">
+                <span class="radio-icon">⚡</span>
+                <span class="radio-title">Intermediate</span>
+                <span class="radio-desc">Some hands-on experience</span>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="level" value="Advanced" />
+              <div class="radio-inner">
+                <span class="radio-icon">🚀</span>
+                <span class="radio-title">Advanced</span>
+                <span class="radio-desc">Strong foundations, going deeper</span>
+              </div>
+            </label>
+          </div>
+          <span class="form-error" id="error-level"></span>
+        </div>
+
+        <!-- Step 4 – Learning Goal -->
+        <div class="form-group" id="step-4">
+          <label for="goal" class="form-label">
+            <span class="step-badge">4</span> What's your learning goal?
+          </label>
+          <textarea
+            id="goal"
+            name="goal"
+            class="form-input form-textarea"
+            placeholder="e.g. Land a junior frontend developer job within 6 months"
+            rows="3"
+            required
+          ></textarea>
+          <span class="form-error" id="error-goal"></span>
+        </div>
+
+        <!-- Step 5 – Hours per Week -->
+        <div class="form-group" id="step-5">
+          <label for="hours" class="form-label">
+            <span class="step-badge">5</span> How many hours per week can you study?
+          </label>
+          <div class="hours-row">
+            <input
+              type="range"
+              id="hoursRange"
+              min="1"
+              max="40"
+              value="10"
+              class="hours-slider"
+            />
+            <div class="hours-display">
+              <span id="hoursVal">10</span>
+              <span class="hours-unit">hrs / week</span>
+            </div>
+          </div>
+          <input type="hidden" id="hours" name="hours" value="10" />
+          <div class="hours-labels">
+            <span>1 hr</span><span>20 hrs</span><span>40 hrs</span>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+            <span class="btn-text">Generate My Roadmap</span>
+            <span class="btn-spinner hidden" id="spinner">
+              <svg class="spin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+              </svg>
+              Generating…
+            </span>
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <!-- IBM badge -->
+    <div class="ibm-badge">
+      <span>Powered by</span>
+      <strong>IBM Granite</strong>
+      <span>via</span>
+      <strong>IBM watsonx.ai</strong>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>IBM SkillsBuild AICTE-2026 &nbsp;·&nbsp; Problem Statement 12 &nbsp;·&nbsp; LearnMate</p>
+    </div>
+  </footer>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>

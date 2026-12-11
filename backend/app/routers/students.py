@@ -1,6 +1,8 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
+from sqlalchemy import select, func
+from app.models.db_models import Student
 
 from app.database.session import get_db
 from app.models.schemas import StudentCreate, StudentUpdate, StudentResponse
@@ -33,7 +35,9 @@ def create_student(student_in: StudentCreate, db: Session = Depends(get_db)):
     description="Retrieve a paginated list of students.",
 )
 def list_students(
-    skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db),
 ):
     return crud.get_students(db, skip=skip, limit=limit)
 
@@ -64,7 +68,8 @@ def update_student(
     student_id: int, student_in: StudentUpdate, db: Session = Depends(get_db)
 ):
     if student_in.email:
-        existing = crud.get_student_by_email(db, student_in.email)
+        student_in.email = str(student_in.email).lower()
+        existing = db.scalar(select(Student).where(func.lower(Student.email) == student_in.email))
         if existing and existing.id != student_id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

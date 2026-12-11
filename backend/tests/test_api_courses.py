@@ -59,3 +59,20 @@ def test_update_and_delete_course(client):
 
     del_res = client.delete(f"/api/courses/{course_id}")
     assert del_res.status_code == 204
+
+
+def test_course_pagination_and_update_validation(client):
+    assert client.get("/api/courses?skip=-1").status_code == 422
+    assert client.get("/api/courses?limit=0").status_code == 422
+    assert client.get("/api/courses?limit=500").status_code == 422
+
+    res = client.post("/api/courses", json={
+        "code": "VAL-101",
+        "title": "Validation Course",
+        "description": "Testing constraints",
+        "category": "Backend",
+    })
+    course_id = res.json()["id"]
+    assert client.put(f"/api/courses/{course_id}", json={"rating": 6.0}).status_code == 422
+    assert client.put(f"/api/courses/{course_id}", json={"duration_hours": -2.0}).status_code == 422
+    assert client.put(f"/api/courses/{course_id}", json={"title": ""}).status_code == 422

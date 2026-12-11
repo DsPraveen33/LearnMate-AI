@@ -138,3 +138,25 @@ class StudentProgress(Base):
     # Relationships
     student = relationship("Student", back_populates="progress_records")
     course = relationship("Course", back_populates="progress_records")
+
+
+class StudentAccount(Base):
+    __tablename__ = "student_accounts"
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), primary_key=True)
+    password_hash = Column(String(255), nullable=False)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    token_hash = Column(String(64), primary_key=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at = Column(Integer, nullable=False)
+
+
+class MentorMessage(Base):
+    __tablename__ = "mentor_messages"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    student_id = Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String(12), nullable=False)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)

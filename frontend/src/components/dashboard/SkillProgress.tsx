@@ -32,7 +32,7 @@ export const SkillProgress: React.FC<SkillProgressProps> = ({ skills, onViewAllS
               <Sparkles className="w-3.5 h-3.5" />
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5">AI-evaluated real-world mastery</p>
+          <p className="text-xs text-slate-400 mt-0.5">Based on your saved assessment results</p>
         </div>
 
         <button
@@ -80,7 +80,7 @@ export const SkillProgress: React.FC<SkillProgressProps> = ({ skills, onViewAllS
 
       {/* Footer Info */}
       <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span className="text-slate-400">Based on 54 completed coding labs & quizzes</span>
+        <span className="text-slate-400">Based on your own completed assessments</span>
         <span className="font-semibold text-indigo-600 cursor-pointer" onClick={onViewAllSkills}>
           Full Breakdown →
         </span>

@@ -55,7 +55,7 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
             <div className="flex items-center gap-2 bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/10 backdrop-blur-xs">
               <Target className="w-4 h-4 text-emerald-300" />
               <span>
-                Daily Goal: <strong className="text-white">35 / {student.dailyGoalMinutes} mins</strong>
+                Daily Goal: <strong className="text-white">{student.todayMinutes ?? 0} / {student.dailyGoalMinutes} mins</strong>
               </span>
             </div>
             <div className="flex items-center gap-2 bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/10 backdrop-blur-xs">

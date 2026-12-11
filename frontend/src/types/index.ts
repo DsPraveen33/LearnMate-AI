@@ -25,6 +25,7 @@ export interface StudentProfile {
   xpPoints: number;
   xpToNextLevel: number;
   dailyGoalMinutes: number;
+  todayMinutes?: number;
   weeklyGoalHours: number;
   preferredLearningStyle: string;
   careerGoal: string;

@@ -96,14 +96,14 @@ class CourseCreate(CourseBase):
 
 
 class CourseUpdate(BaseModel):
-    code: Optional[str] = None
-    title: Optional[str] = None
-    description: Optional[str] = None
-    category: Optional[str] = None
-    level: Optional[str] = None
-    duration_hours: Optional[float] = None
-    rating: Optional[float] = None
-    instructor_name: Optional[str] = None
+    code: Optional[str] = Field(None, min_length=1, max_length=50)
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = Field(None, min_length=1)
+    category: Optional[str] = Field(None, min_length=1, max_length=100)
+    level: Optional[str] = Field(None, max_length=50)
+    duration_hours: Optional[float] = Field(None, ge=0.0)
+    rating: Optional[float] = Field(None, ge=0.0, le=5.0)
+    instructor_name: Optional[str] = Field(None, max_length=150)
     syllabus_json: Optional[str] = None
     is_published: Optional[bool] = None
 

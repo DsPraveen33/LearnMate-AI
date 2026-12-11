@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.database.session import Base, get_db
 from app.main import app
+from app.routers.auth import authorize_student_request
 
 # Create in-memory SQLite engine for isolated tests
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -51,6 +52,7 @@ def client(db_session):
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[authorize_student_request] = lambda: None
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

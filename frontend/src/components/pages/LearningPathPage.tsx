@@ -23,10 +23,11 @@ interface LearningPathPageProps {
   studentId: number;
   onRoadmapSaved: (roadmap: SavedRoadmap) => void;
   onLaunchModule: (module: PathwayModule) => void;
+  onCompleteModule: (module: PathwayModule) => void;
 }
 
 export const LearningPathPage: React.FC<LearningPathPageProps> = ({
-  pathway, studentId, onRoadmapSaved, onLaunchModule,
+  pathway, studentId, onRoadmapSaved, onLaunchModule, onCompleteModule,
 }) => {
   const activeStage = pathway.stages.find(stage => stage.status === 'in_progress');
   const [activeStageId, setActiveStageId] = useState(activeStage?.id ?? pathway.stages[0]?.id ?? '');
@@ -266,6 +267,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
                             Details
                           </button>
 
+                          {!mod.locked && !mod.completed && <button onClick={()=>onCompleteModule(mod)} className="px-3 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark complete</button>}
                           {mod.locked ? (
                             <span className="p-1.5 rounded-lg bg-slate-100 text-slate-400 text-xs flex items-center gap-1 font-medium px-2.5">
                               <Lock className="w-3.5 h-3.5" /> Locked

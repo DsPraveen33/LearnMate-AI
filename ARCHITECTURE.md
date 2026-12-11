@@ -218,7 +218,7 @@ erDiagram
 
 ## 5. IBM watsonx.ai Granite Integration
 
-The application integrates with **IBM watsonx.ai** using the **Granite 3.0** model series (`ibm/granite-4-h-small`) hosted on IBM Cloud Dallas (`us-south`).
+The application integrates with **IBM watsonx.ai** using the **Granite** model series (`ibm/granite-4-h-small`) hosted on IBM Cloud Dallas (`us-south`).
 
 ```mermaid
 sequenceDiagram

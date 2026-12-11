@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Roadmap – LearnMate</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- ── Header ── -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <a href="/" class="brand-link">
+          <span class="brand-icon">🎓</span>
+          <span class="brand-name">LearnMate</span>
+        </a>
+      </div>
+      <button class="btn btn-outline btn-sm" id="adaptBtn">✏️ Adapt My Roadmap</button>
+    </div>
+  </header>
+
+  <!-- ── Loading overlay ── -->
+  <div class="overlay hidden" id="loadingOverlay">
+    <div class="overlay-box">
+      <svg class="spin overlay-spinner" width="40" height="40" viewBox="0 0 24 24" fill="none"
+           stroke="#3b82d4" stroke-width="2">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83
+                 M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      <p class="overlay-text">IBM Granite is building your roadmap…</p>
+    </div>
+  </div>
+
+  <!-- ── Adapt Modal ── -->
+  <div class="modal-backdrop hidden" id="adaptModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Adapt My Roadmap</h3>
+        <button class="modal-close" id="adaptClose" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-sub">
+        Update any field and LearnMate will regenerate your roadmap.
+        Your current progress will reset.
+      </p>
+      <form id="adaptForm">
+        <div class="form-group">
+          <label class="form-label" for="adapt-interest">Area of Interest</label>
+          <select id="adapt-interest" name="interest" class="form-input form-select">
+            <option value="">— keep current —</option>
+            <option value="Frontend Development">Frontend Development</option>
+            <option value="Backend Development">Backend Development</option>
+            <option value="Full Stack Development">Full Stack Development</option>
+            <option value="Data Science">Data Science</option>
+            <option value="Machine Learning & AI">Machine Learning &amp; AI</option>
+            <option value="Cybersecurity">Cybersecurity</option>
+            <option value="UI/UX Design">UI/UX Design</option>
+            <option value="Cloud Computing">Cloud Computing</option>
+            <option value="DevOps & CI/CD">DevOps &amp; CI/CD</option>
+            <option value="Mobile App Development">Mobile App Development</option>
+            <option value="Blockchain">Blockchain</option>
+            <option value="Game Development">Game Development</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Skill Level</label>
+          <div class="radio-group radio-group-sm">
+            <label class="radio-card">
+              <input type="radio" name="level" value="Beginner" />
+              <div class="radio-inner"><span class="radio-title">Beginner</span></div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="level" value="Intermediate" />
+              <div class="radio-inner"><span class="radio-title">Intermediate</span></div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="level" value="Advanced" />
+              <div class="radio-inner"><span class="radio-title">Advanced</span></div>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="adapt-goal">Learning Goal</label>
+          <textarea id="adapt-goal" name="goal" class="form-input form-textarea"
+                    placeholder="Leave blank to keep current goal" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="adapt-hours-range">
+            Hours / Week: <strong id="adapt-hours-val">—</strong>
+          </label>
+          <input type="range" id="adapt-hours-range" min="1" max="40" value="10" class="hours-slider" />
+          <input type="hidden" id="adapt-hours" name="hours" value="" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-outline" id="adaptCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Regenerate Roadmap</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Main content ── -->
+  <main class="container" id="mainContent">
+
+    <!-- Profile summary bar -->
+    <div class="profile-bar card" id="profileBar">
+      <div class="profile-field"><span class="pf-label">Student</span><span class="pf-value" id="pb-name">—</span></div>
+      <div class="profile-field"><span class="pf-label">Interest</span><span class="pf-value" id="pb-interest">—</span></div>
+      <div class="profile-field"><span class="pf-label">Level</span><span class="pf-value" id="pb-level">—</span></div>
+      <div class="profile-field"><span class="pf-label">Goal</span><span class="pf-value pf-goal" id="pb-goal">—</span></div>
+      <div class="profile-field"><span class="pf-label">Study time</span><span class="pf-value" id="pb-hours">—</span></div>
+    </div>
+
+    <!-- Summary + stats -->
+    <div class="summary-row">
+      <div class="card summary-card">
+        <p class="summary-text" id="roadmapSummary">Loading…</p>
+      </div>
+      <div class="card stats-card">
+        <div class="stat-item">
+          <span class="stat-num" id="statStages">—</span>
+          <span class="stat-label">Stages</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num" id="statDuration">—</span>
+          <span class="stat-label">Total Duration</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num" id="statProgress">0%</span>
+          <span class="stat-label">Completed</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress-bar-wrapper">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <span class="progress-label" id="progressLabel">0 of 0 stages completed</span>
+    </div>
+
+    <!-- Roadmap stages -->
+    <section class="stages-section" id="stagesContainer">
+      <!-- injected by JS -->
+    </section>
+
+    <!-- Tips -->
+    <div class="card tips-card" id="tipsCard" style="display:none">
+      <h3 class="tips-title">💡 Tips for Success</h3>
+      <ul class="tips-list" id="tipsList"></ul>
+    </div>
+
+    <!-- IBM badge -->
+    <div class="ibm-badge">
+      <span>Roadmap generated by</span>
+      <strong>IBM Granite</strong>
+      <span>via</span>
+      <strong>IBM watsonx.ai</strong>
+    </div>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>IBM SkillsBuild AICTE-2026 &nbsp;·&nbsp; Problem Statement 12 &nbsp;·&nbsp; LearnMate</p>
+    </div>
+  </footer>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>

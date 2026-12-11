@@ -23,6 +23,12 @@ export const AIMentorPage: React.FC<AIMentorPageProps> = ({ studentId, pathwayTi
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let cancelled=false;
+    api.getMentorHistory(studentId).then(rows=>{if(!cancelled)setMessages(rows.map(row=>({id:String(row.id),sender:row.sender,text:row.text,timestamp:new Date(row.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})})));}).catch(err=>{if(!cancelled)setError(err.message);});
+    return ()=>{cancelled=true;};
+  },[studentId]);
+  const resetChat=async()=>{if(!window.confirm('Clear your saved conversation?'))return;try{await api.clearMentorHistory(studentId);setMessages([]);setInputValue('');setError('');}catch(err){setError(err instanceof Error?err.message:'Could not clear conversation.');}};
 
   const suggestedPrompts = [
     'Explain the ReAct agent loop step-by-step',
@@ -106,7 +112,7 @@ export const AIMentorPage: React.FC<AIMentorPageProps> = ({ studentId, pathwayTi
 
         <button
           disabled={isTyping}
-          onClick={() => { setMessages([]); setInputValue(''); setError(''); }}
+          onClick={resetChat}
           className="text-xs text-slate-500 hover:text-slate-800 p-2 rounded-xl hover:bg-slate-100 flex items-center gap-1 cursor-pointer transition-colors"
           title="Reset conversation"
         >
@@ -143,10 +149,10 @@ export const AIMentorPage: React.FC<AIMentorPageProps> = ({ studentId, pathwayTi
                 className={`rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
                   isUser
                     ? 'bg-indigo-600 text-white rounded-tr-xs'
-                    : 'bg-slate-50 text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-2xs'
+                    : 'bg-white text-slate-800 border border-slate-200 rounded-tl-xs shadow-sm min-w-0 flex-1'
                 }`}
               >
-                <div className="whitespace-pre-wrap">{msg.text}</div>
+                {isUser ? <div className="whitespace-pre-wrap break-words">{msg.text}</div> : <MentorMarkdown text={msg.text} onCopy={code=>handleCopyCode(code,msg.id)} copied={copiedId===msg.id}/>}
 
                 {/* Code snippet block if any */}
                 {msg.codeSnippet && (
@@ -271,3 +277,15 @@ export const AIMentorPage: React.FC<AIMentorPageProps> = ({ studentId, pathwayTi
     </div>
   );
 };
+
+
+function inlineFormat(text:string){return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part,i)=>part.startsWith('**')&&part.endsWith('**')?<strong key={i} className="font-semibold">{part.slice(2,-2)}</strong>:part.startsWith('`')&&part.endsWith('`')?<code key={i} className="rounded bg-indigo-50 px-1 text-indigo-800 font-mono text-[0.9em]">{part.slice(1,-1)}</code>:part);}
+function MentorMarkdown({text,onCopy,copied}:{text:string;onCopy:(value:string)=>void;copied:boolean}){
+ const blocks=text.split(/(```[^\n]*\n[\s\S]*?```)/g);
+ return <div className="space-y-3 leading-relaxed break-words">{blocks.map((block,index)=>{
+   if (block.startsWith('```')) { const lines=block.split('\n');const language=lines.shift()?.slice(3).trim()||'code';const code=lines.join('\n').replace(/```$/,'').trimEnd();return <div key={index} className="rounded-xl overflow-hidden border border-slate-700"><div className="flex justify-between bg-slate-800 text-slate-200 text-xs px-3 py-2"><span>{language}</span><button onClick={()=>onCopy(code)}>{copied?'Copied':'Copy code'}</button></div><pre className="bg-slate-950 text-slate-100 p-4 text-xs overflow-auto"><code>{code}</code></pre></div>; }
+   const lines=block.split('\n');const rendered:React.ReactNode[]=[];let list:string[]=[];let ordered=false;
+   const flush=()=>{if(list.length){const Tag=ordered?'ol':'ul';rendered.push(<Tag key={`list-${rendered.length}`} className={ordered?'list-decimal pl-6 space-y-1':'list-disc pl-6 space-y-1'}>{list.map((item,i)=><li key={i}>{inlineFormat(item)}</li>)}</Tag>);list=[];}};
+   lines.forEach((line,i)=>{const h=line.match(/^(#{1,6})\s+(.*)$/);const bullet=line.match(/^\s*([-*]|\d+\.)\s+(.*)$/);if(bullet){const ord=/^\d/.test(bullet[1]);if(list.length&&ordered!==ord)flush();ordered=ord;list.push(bullet[2]);return;}flush();if(h)rendered.push(<h3 key={i} className="font-bold text-base text-slate-900 mt-3">{inlineFormat(h[2])}</h3>);else if(line.trim())rendered.push(<p key={i} className="text-slate-700">{inlineFormat(line)}</p>);});flush();return <div key={index} className="space-y-2.5">{rendered}</div>;
+ })}</div>;
+}

@@ -7,6 +7,7 @@ import { Modal } from '../common/Modal';
 interface CourseExplorerPageProps {
   courses: Course[];
   onToggleEnroll: (courseId: string | number) => void;
+  onCompleteCourse: (courseId: string | number) => void;
   onAddCourse?: (course: Partial<Course>) => Promise<void>;
   onDeleteCourse?: (courseId: string | number) => Promise<void>;
 }
@@ -14,6 +15,7 @@ interface CourseExplorerPageProps {
 export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
   courses,
   onToggleEnroll,
+  onCompleteCourse,
   onAddCourse,
   onDeleteCourse,
 }) => {
@@ -383,6 +385,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
               )}
 
               <div className="flex items-center gap-3 ml-auto">
+              {inspectCourse.isEnrolled && inspectCourse.progressPercentage!==100 && <button onClick={()=>{onCompleteCourse(inspectCourse.id);setInspectCourse(null);}} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 text-xs font-semibold">Mark course complete</button>}
                 <button
                   onClick={() => setInspectCourse(null)}
                   className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
@@ -396,7 +399,7 @@ export const CourseExplorerPage: React.FC<CourseExplorerPageProps> = ({
                   }}
                   className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs"
                 >
-                  {inspectCourse.isEnrolled ? 'Open Course Player' : 'Enroll Now Free'}
+                  {inspectCourse.isEnrolled ? 'Withdraw enrollment' : 'Enroll Now Free'}
                 </button>
               </div>
             </div>

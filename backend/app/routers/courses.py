@@ -1,5 +1,5 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -35,8 +35,8 @@ def create_course(course_in: CourseCreate, db: Session = Depends(get_db)):
 def list_courses(
     category: Optional[str] = None,
     level: Optional[str] = None,
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
     return crud.get_courses(db, category=category, level=level, skip=skip, limit=limit)
